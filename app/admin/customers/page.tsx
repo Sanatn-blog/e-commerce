@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { Eye } from "lucide-react";
+import { TableSkeleton } from "../components/skeletons";
 import {
   EmptyState,
   FILTER_SELECT,
   ICON_BUTTON,
   LoadError,
-  Loading,
   PANEL,
   PageHeader,
   ROW,
@@ -74,7 +74,18 @@ export default function CustomersPage() {
 
       <div className={PANEL}>
         {loading ? (
-          <Loading label="Loading customers" />
+          <TableSkeleton
+            label="Loading customers"
+            filters={1}
+            columns={[
+              { cell: "avatar" },
+              { cell: "text", className: "hidden md:table-cell" },
+              { cell: "badge" },
+              { cell: "text", className: "hidden lg:table-cell" },
+              { cell: "text", className: "hidden xl:table-cell" },
+              { cell: "action", className: "hidden sm:table-cell" },
+            ]}
+          />
         ) : failed ? (
           <LoadError
             message="Could not load customers."

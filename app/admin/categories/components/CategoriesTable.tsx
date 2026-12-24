@@ -6,12 +6,12 @@ import Image from "next/image";
 import { Pencil, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import CustomAlert from "../../components/CustomAlert";
+import { TableSkeleton } from "../../components/skeletons";
 import {
   DELETE_ICON_BUTTON,
   EmptyState,
   ICON_BUTTON,
   LoadError,
-  Loading,
   PANEL,
   ROW,
   SearchInput,
@@ -141,7 +141,17 @@ export default function CategoriesTable() {
     return (
       <div className={PANEL}>
         {loading ? (
-          <Loading label="Loading categories" />
+          <TableSkeleton
+            label="Loading categories"
+            filters={0}
+            columns={[
+              { cell: "image" },
+              { cell: "text", className: "hidden lg:table-cell" },
+              { cell: "text", className: "hidden md:table-cell" },
+              { cell: "badge" },
+              { cell: "action" },
+            ]}
+          />
         ) : (
           <LoadError
             message="Could not load categories."

@@ -17,6 +17,7 @@ import Card from "./Card";
 import OrderStatusChart from "./OrderStatusChart";
 import RecentOrders, { type RecentOrder } from "./RecentOrders";
 import SalesChart, { type MonthlyData } from "./SalesChart";
+import { OverviewSkeleton } from "./skeletons";
 import StatGrid from "./StatGrid";
 import TopProducts, { type TopProduct } from "./TopProducts";
 import { PageHeader, PRIMARY_BUTTON, SECONDARY_BUTTON, plural } from "./ui";
@@ -198,24 +199,6 @@ function LowStock({
   );
 }
 
-function LoadingSkeleton() {
-  return (
-    <div role="status" className="animate-pulse space-y-4">
-      <span className="sr-only">Loading dashboard</span>
-      <div className="h-12 rounded-xl bg-gray-200" />
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-28 rounded-xl bg-gray-200" />
-        ))}
-      </div>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="h-88 rounded-xl bg-gray-200 lg:col-span-2" />
-        <div className="h-88 rounded-xl bg-gray-200" />
-      </div>
-    </div>
-  );
-}
-
 export default function Dashboard() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [failed, setFailed] = useState(false);
@@ -278,7 +261,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {!data && loading && <LoadingSkeleton />}
+      {!data && loading && <OverviewSkeleton label="Loading dashboard" />}
 
       {data && (
         <>

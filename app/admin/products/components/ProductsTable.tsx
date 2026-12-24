@@ -9,6 +9,7 @@ import { formatCurrency } from "@/lib/currency";
 import { LOW_STOCK } from "@/lib/lowStock";
 import { refreshAdminCounts } from "../../components/AdminSidebar";
 import CustomAlert from "../../components/CustomAlert";
+import { ProductsSkeleton } from "../../components/skeletons";
 import {
   Badge,
   DELETE_ICON_BUTTON,
@@ -16,7 +17,6 @@ import {
   FILTER_SELECT,
   ICON_BUTTON,
   LoadError,
-  Loading,
   PANEL,
   PRIMARY_BUTTON,
   ROW,
@@ -119,7 +119,7 @@ export default function ProductsTable() {
     return (
       <div className={PANEL}>
         {loading ? (
-          <Loading label="Loading products" />
+          <ProductsSkeleton />
         ) : failed ? (
           <LoadError
             message="Could not load products."

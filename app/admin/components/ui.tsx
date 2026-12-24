@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, Loader2, Search } from "lucide-react";
+import { ArrowLeft, Search } from "lucide-react";
 
 const CONTROL =
   "rounded-lg border border-gray-300 bg-white px-3 text-base text-gray-900 transition-colors placeholder:text-gray-400 hover:border-gray-400 focus:border-rose-600 focus:ring-1 focus:ring-rose-600 focus:outline-none disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 sm:text-sm";
@@ -230,18 +230,6 @@ export function Switch({
       </span>
       <span className="max-sm:hidden">{checked ? "Active" : "Inactive"}</span>
     </button>
-  );
-}
-
-export function Loading({ label }: { label: string }) {
-  return (
-    <div
-      role="status"
-      className="flex items-center justify-center gap-2 px-4 py-16 text-sm text-gray-600"
-    >
-      <Loader2 size={18} className="animate-spin text-rose-600" />
-      {label}
-    </div>
   );
 }
 

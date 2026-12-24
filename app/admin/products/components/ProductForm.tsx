@@ -7,11 +7,11 @@ import { Loader2, Upload, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { refreshAdminCounts } from "../../components/AdminSidebar";
 import Card from "../../components/Card";
+import { ProductFormSkeleton } from "../../components/skeletons";
 import {
   Field,
   INPUT,
   LoadError,
-  Loading,
   PANEL,
   PRIMARY_BUTTON,
   SECONDARY_BUTTON,
@@ -280,20 +280,18 @@ export default function ProductForm({ productId }: { productId?: string }) {
     }
   };
 
-  if (loading || loadError) {
+  if (loading) return <ProductFormSkeleton />;
+
+  if (loadError) {
     return (
       <div className={PANEL}>
-        {loading ? (
-          <Loading label="Loading product" />
-        ) : (
-          <LoadError
-            message={loadError}
-            onRetry={() => {
-              setLoading(true);
-              fetchProduct();
-            }}
-          />
-        )}
+        <LoadError
+          message={loadError}
+          onRetry={() => {
+            setLoading(true);
+            fetchProduct();
+          }}
+        />
       </div>
     );
   }

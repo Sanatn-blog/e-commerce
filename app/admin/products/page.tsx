@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import { ProductsSkeleton } from "../components/skeletons";
 import {
-  Loading,
   PANEL,
   PRIMARY_BUTTON,
   PageHeader,
@@ -24,7 +24,7 @@ export default function ProductsPage() {
       <Suspense
         fallback={
           <div className={PANEL}>
-            <Loading label="Loading products" />
+            <ProductsSkeleton />
           </div>
         }
       >

@@ -5,11 +5,11 @@ import { Download, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import CustomAlert from "../components/CustomAlert";
 import StatGrid from "../components/StatGrid";
+import { SubscribersSkeleton } from "../components/skeletons";
 import {
   DELETE_ICON_BUTTON,
   EmptyState,
   LoadError,
-  Loading,
   PANEL,
   PageHeader,
   ROW,
@@ -147,11 +147,11 @@ export default function NewsletterPage() {
         onConfirm={handleConfirm}
       />
 
-      {loading || failed || subscribers.length === 0 ? (
+      {loading ? (
+        <SubscribersSkeleton />
+      ) : failed || subscribers.length === 0 ? (
         <div className={PANEL}>
-          {loading ? (
-            <Loading label="Loading subscribers" />
-          ) : failed ? (
+          {failed ? (
             <LoadError
               message="Could not load subscribers."
               onRetry={() => {

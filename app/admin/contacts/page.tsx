@@ -5,6 +5,7 @@ import { ArrowLeft, Mail, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { refreshAdminCounts } from "../components/AdminSidebar";
 import CustomAlert from "../components/CustomAlert";
+import { MessagesSkeleton } from "../components/skeletons";
 import {
   Badge,
   DELETE_ICON_BUTTON,
@@ -12,7 +13,6 @@ import {
   FILTER_SELECT,
   ICON_BUTTON,
   LoadError,
-  Loading,
   PANEL,
   PRIMARY_BUTTON,
   PageHeader,
@@ -136,11 +136,11 @@ export default function MessagesPage() {
         onConfirm={handleConfirm}
       />
 
-      {loading || failed || messages.length === 0 ? (
+      {loading ? (
+        <MessagesSkeleton />
+      ) : failed || messages.length === 0 ? (
         <div className={PANEL}>
-          {loading ? (
-            <Loading label="Loading messages" />
-          ) : failed ? (
+          {failed ? (
             <LoadError
               message="Could not load messages."
               onRetry={() => {

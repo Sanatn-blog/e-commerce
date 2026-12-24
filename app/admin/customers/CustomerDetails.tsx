@@ -4,10 +4,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { formatCurrency } from "@/lib/currency";
 import Modal from "../components/Modal";
+import { CustomerDetailsSkeleton } from "../components/skeletons";
 import {
   Badge,
   LoadError,
-  Loading,
   OrderStatusBadge,
   formatDate,
   formatDateTime,
@@ -119,7 +119,7 @@ export default function CustomerDetails({
             }}
           />
         ) : !details ? (
-          <Loading label="Loading orders and addresses" />
+          <CustomerDetailsSkeleton />
         ) : (
           <>
             <Section title="Orders">

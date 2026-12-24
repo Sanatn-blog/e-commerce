@@ -6,7 +6,8 @@ import OrderStatusChart from "../components/OrderStatusChart";
 import SalesChart, { type MonthlyData } from "../components/SalesChart";
 import StatGrid from "../components/StatGrid";
 import TopProducts, { type TopProduct } from "../components/TopProducts";
-import { LoadError, Loading, PANEL, PageHeader } from "../components/ui";
+import { OverviewSkeleton } from "../components/skeletons";
+import { LoadError, PANEL, PageHeader } from "../components/ui";
 
 interface Analytics {
   overview: {
@@ -51,8 +52,8 @@ export default function AnalyticsPage() {
         description="How your store has performed so far."
       />
       {!analytics || !overview ? (
-        <div className={PANEL}>
-          {failed ? (
+        failed ? (
+          <div className={PANEL}>
             <LoadError
               message="Could not load analytics."
               onRetry={() => {
@@ -60,10 +61,10 @@ export default function AnalyticsPage() {
                 fetchAnalytics();
               }}
             />
-          ) : (
-            <Loading label="Loading analytics" />
-          )}
-        </div>
+          </div>
+        ) : (
+          <OverviewSkeleton label="Loading analytics" />
+        )
       ) : (
         <div className="space-y-4">
           <StatGrid

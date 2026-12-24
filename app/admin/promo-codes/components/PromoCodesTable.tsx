@@ -6,13 +6,13 @@ import { Copy, Pencil, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { formatCurrency } from "@/lib/currency";
 import CustomAlert from "../../components/CustomAlert";
+import { TableSkeleton } from "../../components/skeletons";
 import {
   Badge,
   DELETE_ICON_BUTTON,
   EmptyState,
   ICON_BUTTON,
   LoadError,
-  Loading,
   PANEL,
   PRIMARY_BUTTON,
   ROW,
@@ -114,7 +114,18 @@ export default function PromoCodesTable() {
     return (
       <div className={PANEL}>
         {loading ? (
-          <Loading label="Loading promo codes" />
+          <TableSkeleton
+            label="Loading promo codes"
+            columns={[
+              { cell: "lines" },
+              { cell: "text" },
+              { cell: "text", className: "hidden lg:table-cell" },
+              { cell: "text", className: "hidden sm:table-cell" },
+              { cell: "lines", className: "hidden md:table-cell" },
+              { cell: "badge" },
+              { cell: "action" },
+            ]}
+          />
         ) : failed ? (
           <LoadError
             message="Could not load promo codes."

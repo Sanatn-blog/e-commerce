@@ -9,11 +9,11 @@ import {
   timeAgo,
   type Notification,
 } from "../components/notifications";
+import { NotificationsSkeleton } from "../components/skeletons";
 import {
   EmptyState,
   FILTER_SELECT,
   LoadError,
-  Loading,
   PANEL,
   PageHeader,
   SECONDARY_BUTTON,
@@ -107,7 +107,7 @@ export default function NotificationsPage() {
 
       <div className={PANEL}>
         {loading ? (
-          <Loading label="Loading notifications" />
+          <NotificationsSkeleton />
         ) : failed ? (
           <LoadError
             message="Could not load notifications."

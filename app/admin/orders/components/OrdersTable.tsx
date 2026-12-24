@@ -6,12 +6,12 @@ import { Eye, RefreshCw } from "lucide-react";
 import { formatCurrency } from "@/lib/currency";
 import { refreshAdminCounts } from "../../components/AdminSidebar";
 import CustomAlert from "../../components/CustomAlert";
+import { OrdersSkeleton } from "../../components/skeletons";
 import {
   EmptyState,
   FILTER_SELECT,
   ICON_BUTTON,
   LoadError,
-  Loading,
   ORDER_STATUSES,
   ORDER_STATUS_COLORS,
   PANEL,
@@ -217,7 +217,7 @@ export default function OrdersTable() {
   if (loading && orders.length === 0) {
     return (
       <div className={PANEL}>
-        <Loading label="Loading orders" />
+        <OrdersSkeleton />
       </div>
     );
   }
