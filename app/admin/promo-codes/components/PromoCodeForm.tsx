@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
+import { FormSkeleton } from "../../components/skeletons";
 import {
   CHECKBOX,
   Field,
   INPUT,
   LoadError,
-  Loading,
   PANEL,
   PRIMARY_BUTTON,
   SECONDARY_BUTTON,
@@ -134,7 +134,7 @@ export default function PromoCodeForm({ promoId }: { promoId?: string }) {
     return (
       <div className={PANEL}>
         {loading ? (
-          <Loading label="Loading promo code" />
+          <FormSkeleton label="Loading promo code" fields={8} />
         ) : (
           <LoadError
             message="Could not load this promo code."

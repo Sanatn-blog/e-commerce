@@ -1,22 +1,35 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, Mail, Trash2 } from "lucide-react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Check,
+  Copy,
+  Mail,
+  RefreshCw,
+  Reply,
+  Trash2,
+  Undo2,
+} from "lucide-react";
 import toast from "react-hot-toast";
 import { refreshAdminCounts } from "../components/AdminSidebar";
 import CustomAlert from "../components/CustomAlert";
+import { timeAgo } from "../components/notifications";
+import { MessagesSkeleton } from "../components/skeletons";
 import {
   Badge,
   DELETE_ICON_BUTTON,
   EmptyState,
-  FILTER_SELECT,
+  FilterTabs,
   ICON_BUTTON,
   LoadError,
-  Loading,
   PANEL,
   PRIMARY_BUTTON,
   PageHeader,
-  formatDate,
+  SECONDARY_BUTTON,
+  SearchInput,
+  TOOLBAR,
   formatDateTime,
   type BadgeTone,
 } from "../components/ui";
@@ -34,12 +47,32 @@ interface Message {
   createdAt: string;
 }
 
-const STATUSES: Status[] = ["new", "read", "replied"];
-const FILTERS = ["all", ...STATUSES] as const;
+const FILTERS = ["all", "new", "read", "replied"] as const;
 const TONES: Record<Status, BadgeTone> = {
   new: "blue",
   read: "gray",
   replied: "green",
+};
+
+const LINK =
+  "rounded text-rose-700 hover:text-rose-800 hover:underline focus-visible:outline-2 focus-visible:outline-rose-600";
+
+// Mail apps cut off or refuse very long links
+const MAX_QUOTE = 800;
+
+/** A mail link with the subject filled in and the message quoted */
+const replyLink = ({ name, email, subject, message, createdAt }: Message) => {
+  const quote =
+    message.length > MAX_QUOTE ? `${message.slice(0, MAX_QUOTE)}...` : message;
+  const body = [
+    `Hi ${name},`,
+    "",
+    "",
+    "",
+    `On ${formatDateTime(createdAt)}, ${name} wrote:`,
+    ...quote.split(/\r?\n/).map((line) => `> ${line}`),
+  ].join("\r\n");
+  return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`Re: ${subject}`)}&body=${encodeURIComponent(body)}`;
 };
 
 export default function MessagesPage() {
@@ -47,6 +80,7 @@ export default function MessagesPage() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
+  const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { isOpen, config, showConfirm, closeAlert, handleConfirm } =
     useCustomAlert();
@@ -60,6 +94,7 @@ export default function MessagesPage() {
     } catch (error) {
       console.error("Error fetching messages:", error);
       setFailed(true);
+      toast.error("Could not load messages");
     } finally {
       setLoading(false);
     }
@@ -68,6 +103,11 @@ export default function MessagesPage() {
   useEffect(() => {
     fetchMessages();
   }, []);
+
+  const refresh = () => {
+    setLoading(true);
+    fetchMessages();
+  };
 
   const updateStatus = async (id: string, status: Status) => {
     try {
@@ -108,6 +148,20 @@ export default function MessagesPage() {
     if (message.status === "new") updateStatus(message._id, "read");
   };
 
+  const markUnread = (id: string) => {
+    setSelectedId(null);
+    updateStatus(id, "new");
+  };
+
+  const copyEmail = async (email: string) => {
+    try {
+      await navigator.clipboard.writeText(email);
+      toast.success("Email copied");
+    } catch {
+      toast.error("Could not copy the email");
+    }
+  };
+
   const confirmDelete = (message: Message) =>
     showConfirm(
       {
@@ -118,8 +172,15 @@ export default function MessagesPage() {
       () => deleteMessage(message._id)
     );
 
-  const visible = messages.filter(
-    (m) => filter === "all" || m.status === filter
+  const query = search.trim().toLowerCase();
+  const matching = messages.filter((m) =>
+    [m.name, m.email, m.subject, m.message].some((value) =>
+      value.toLowerCase().includes(query)
+    )
+  );
+  // Opening a new message marks it read. It stays listed while it is open
+  const visible = matching.filter(
+    (m) => filter === "all" || m.status === filter || m._id === selectedId
   );
   const selected = messages.find((m) => m._id === selectedId);
 
@@ -128,7 +189,17 @@ export default function MessagesPage() {
       <PageHeader
         title="Messages"
         description="Sent by customers from your contact page."
-      />
+      >
+        <button
+          type="button"
+          onClick={refresh}
+          disabled={loading}
+          className={SECONDARY_BUTTON}
+        >
+          <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+          Refresh
+        </button>
+      </PageHeader>
       <CustomAlert
         {...config}
         isOpen={isOpen}
@@ -136,17 +207,14 @@ export default function MessagesPage() {
         onConfirm={handleConfirm}
       />
 
-      {loading || failed || messages.length === 0 ? (
+      {loading && messages.length === 0 ? (
+        <MessagesSkeleton />
+      ) : messages.length === 0 ? (
         <div className={PANEL}>
-          {loading ? (
-            <Loading label="Loading messages" />
-          ) : failed ? (
+          {failed ? (
             <LoadError
               message="Could not load messages."
-              onRetry={() => {
-                setLoading(true);
-                fetchMessages();
-              }}
+              onRetry={refresh}
             />
           ) : (
             <EmptyState
@@ -159,36 +227,36 @@ export default function MessagesPage() {
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           {/* Small screens show either the list or the open message */}
           <div className={`${PANEL} ${selected ? "max-lg:hidden" : ""}`}>
-            <div
-              role="group"
-              aria-label="Filter messages"
-              className="flex gap-1 overflow-x-auto border-b border-gray-200 p-2"
-            >
-              {FILTERS.map((status) => {
-                const count =
+            <FilterTabs
+              label="Filter messages"
+              value={filter}
+              onChange={(value) => {
+                setFilter(value);
+                setSelectedId(null);
+              }}
+              tabs={FILTERS.map((status) => ({
+                value: status,
+                count:
                   status === "all"
-                    ? messages.length
-                    : messages.filter((m) => m.status === status).length;
-                return (
-                  <button
-                    key={status}
-                    type="button"
-                    aria-pressed={filter === status}
-                    onClick={() => setFilter(status)}
-                    className={`h-10 rounded-lg px-3 text-sm font-medium whitespace-nowrap capitalize transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-rose-600 ${
-                      filter === status
-                        ? "bg-rose-50 text-rose-700"
-                        : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
-                    }`}
-                  >
-                    {status}{" "}
-                    <span className="font-normal tabular-nums">{count}</span>
-                  </button>
-                );
-              })}
+                    ? matching.length
+                    : matching.filter((m) => m.status === status).length,
+              }))}
+            />
+            <div className={TOOLBAR}>
+              <SearchInput
+                value={search}
+                onChange={setSearch}
+                placeholder="Search messages"
+              />
             </div>
             {visible.length === 0 ? (
-              <EmptyState title={`No ${filter} messages`} />
+              <EmptyState
+                title={
+                  query
+                    ? "No messages match your search"
+                    : `No ${filter} messages`
+                }
+              />
             ) : (
               <ul className="divide-y divide-gray-100 lg:max-h-[65vh] lg:overflow-y-auto">
                 {visible.map((message) => (
@@ -214,11 +282,11 @@ export default function MessagesPage() {
                           {message.name}
                         </span>
                         <span className="shrink-0 text-xs text-gray-600">
-                          {formatDate(message.createdAt)}
+                          {timeAgo(message.createdAt)}
                         </span>
                       </span>
                       <span className="mt-1 flex items-center justify-between gap-3">
-                        <span className="truncate text-sm text-gray-600">
+                        <span className="truncate text-sm text-gray-900">
                           {message.subject}
                         </span>
                         <span className="shrink-0 capitalize">
@@ -226,6 +294,9 @@ export default function MessagesPage() {
                             {message.status}
                           </Badge>
                         </span>
+                      </span>
+                      <span className="mt-1 block truncate text-sm text-gray-500">
+                        {message.message}
                       </span>
                     </button>
                   </li>
@@ -261,36 +332,67 @@ export default function MessagesPage() {
                 </div>
                 <div className="p-5 text-sm">
                   <p className="font-medium text-gray-900">{selected.name}</p>
-                  <p className="break-all text-gray-600">{selected.email}</p>
+                  <p className="flex items-center">
+                    <a
+                      href={`mailto:${encodeURIComponent(selected.email)}`}
+                      className={`${LINK} min-w-0 break-all`}
+                    >
+                      {selected.email}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => copyEmail(selected.email)}
+                      aria-label="Copy email"
+                      title="Copy email"
+                      className={ICON_BUTTON}
+                    >
+                      <Copy size={16} />
+                    </button>
+                  </p>
                   <p className="text-gray-600">
                     {formatDateTime(selected.createdAt)}
+                    {" · "}
+                    <Link
+                      href={`/admin/orders?q=${encodeURIComponent(selected.email)}`}
+                      className={LINK}
+                    >
+                      Find their orders
+                    </Link>
                   </p>
                   <p className="mt-5 max-w-prose leading-relaxed break-words whitespace-pre-wrap text-gray-900">
                     {selected.message}
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 p-4 sm:px-5">
-                  <label className="flex items-center gap-2 text-sm text-gray-700">
-                    Status
-                    <select
-                      value={selected.status}
-                      onChange={(e) =>
-                        updateStatus(selected._id, e.target.value as Status)
-                      }
-                      className={`${FILTER_SELECT} capitalize`}
-                    >
-                      {STATUSES.map((status) => (
-                        <option key={status} value={status}>
-                          {status}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <a
-                    href={`mailto:${encodeURIComponent(selected.email)}?subject=${encodeURIComponent(`Re: ${selected.subject}`)}`}
-                    className={PRIMARY_BUTTON}
+                <div className="flex flex-wrap items-center gap-2 border-t border-gray-200 p-4 sm:justify-end sm:px-5">
+                  <button
+                    type="button"
+                    onClick={() => markUnread(selected._id)}
+                    className={SECONDARY_BUTTON}
                   >
                     <Mail size={16} />
+                    Mark as new
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateStatus(
+                        selected._id,
+                        selected.status === "replied" ? "read" : "replied"
+                      )
+                    }
+                    className={SECONDARY_BUTTON}
+                  >
+                    {selected.status === "replied" ? (
+                      <Undo2 size={16} />
+                    ) : (
+                      <Check size={16} />
+                    )}
+                    {selected.status === "replied"
+                      ? "Mark as not replied"
+                      : "Mark as replied"}
+                  </button>
+                  <a href={replyLink(selected)} className={PRIMARY_BUTTON}>
+                    <Reply size={16} />
                     Reply by email
                   </a>
                 </div>

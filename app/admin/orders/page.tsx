@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { Loading, PANEL, PageHeader } from "../components/ui";
+import { OrdersSkeleton } from "../components/skeletons";
+import { PANEL, PageHeader } from "../components/ui";
 import OrdersTable from "./components/OrdersTable";
 
 export default function OrdersPage() {
@@ -12,7 +13,7 @@ export default function OrdersPage() {
       <Suspense
         fallback={
           <div className={PANEL}>
-            <Loading label="Loading orders" />
+            <OrdersSkeleton />
           </div>
         }
       >

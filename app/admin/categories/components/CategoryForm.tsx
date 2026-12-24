@@ -6,12 +6,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
+import { FormSkeleton } from "../../components/skeletons";
 import {
   CHECKBOX,
   Field,
   INPUT,
   LoadError,
-  Loading,
   PANEL,
   PRIMARY_BUTTON,
   SECONDARY_BUTTON,
@@ -206,7 +206,7 @@ export default function CategoryForm({ categoryId }: CategoryFormProps) {
     return (
       <div className={PANEL}>
         {fetching ? (
-          <Loading label="Loading category" />
+          <FormSkeleton label="Loading category" fields={6} />
         ) : (
           <LoadError
             message="Could not load this category."

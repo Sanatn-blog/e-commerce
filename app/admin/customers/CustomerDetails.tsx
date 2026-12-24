@@ -4,16 +4,21 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { formatCurrency } from "@/lib/currency";
 import Modal from "../components/Modal";
+import { CustomerDetailsSkeleton } from "../components/skeletons";
 import {
   Badge,
   LoadError,
-  Loading,
   OrderStatusBadge,
   formatDate,
   formatDateTime,
   plural,
 } from "../components/ui";
-import { CustomerAvatar, VerifiedBadge, type Customer } from "./CustomerParts";
+import {
+  CustomerAvatar,
+  LINK,
+  VerifiedBadge,
+  type Customer,
+} from "./CustomerParts";
 
 interface Details {
   orders: {
@@ -26,10 +31,12 @@ interface Details {
   }[];
   addresses: {
     _id: string;
-    fullName: string;
+    label: string;
+    name: string;
     phone: string;
-    addressLine1: string;
-    addressLine2?: string;
+    address: string;
+    address2?: string;
+    landmark?: string;
     city: string;
     state: string;
     zipCode: string;
@@ -94,8 +101,30 @@ export default function CustomerDetails({
 
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
           {[
-            ["Phone", customer.phone || "Not added"],
-            ["Email", customer.email || "Not added"],
+            [
+              "Phone",
+              customer.phone ? (
+                <a key="phone" href={`tel:${customer.phone}`} className={LINK}>
+                  {customer.phone}
+                </a>
+              ) : (
+                "Not added"
+              ),
+            ],
+            [
+              "Email",
+              customer.email ? (
+                <a
+                  key="email"
+                  href={`mailto:${customer.email}`}
+                  className={LINK}
+                >
+                  {customer.email}
+                </a>
+              ) : (
+                "Not added"
+              ),
+            ],
             ["Joined", formatDateTime(customer.createdAt)],
             [
               "Last login",
@@ -103,7 +132,7 @@ export default function CustomerDetails({
             ],
             ["Customer ID", customer._id],
           ].map(([label, value]) => (
-            <div key={label}>
+            <div key={String(label)}>
               <dt className="text-gray-600">{label}</dt>
               <dd className="break-all text-gray-900">{value}</dd>
             </div>
@@ -119,7 +148,7 @@ export default function CustomerDetails({
             }}
           />
         ) : !details ? (
-          <Loading label="Loading orders and addresses" />
+          <CustomerDetailsSkeleton />
         ) : (
           <>
             <Section title="Orders">
@@ -161,9 +190,20 @@ export default function CustomerDetails({
                   </li>
                 ))}
               </ul>
+              {details.orders.length === 0 && (
+                <p className="text-gray-600">No orders yet.</p>
+              )}
               {details.stats.totalOrders > details.orders.length && (
                 <p className="text-xs text-gray-600">
-                  Showing the latest {details.orders.length}.
+                  Showing the latest {details.orders.length}.{" "}
+                  {customer.email && (
+                    <Link
+                      href={`/admin/orders?q=${encodeURIComponent(customer.email)}`}
+                      className={LINK}
+                    >
+                      View all orders
+                    </Link>
+                  )}
                 </p>
               )}
             </Section>
@@ -179,11 +219,13 @@ export default function CustomerDetails({
                       className="rounded-lg border border-gray-200 p-3 break-words text-gray-700"
                     >
                       <p className="mb-1 flex flex-wrap items-center gap-2 font-medium text-gray-900">
-                        {address.fullName}
-                        {address.isDefault && <Badge>Default</Badge>}
+                        {address.name}
+                        <Badge>{address.label}</Badge>
+                        {address.isDefault && <Badge tone="green">Default</Badge>}
                       </p>
-                      <p>{address.addressLine1}</p>
-                      {address.addressLine2 && <p>{address.addressLine2}</p>}
+                      <p>{address.address}</p>
+                      {address.address2 && <p>{address.address2}</p>}
+                      {address.landmark && <p>Landmark: {address.landmark}</p>}
                       <p>
                         {address.city}, {address.state} {address.zipCode}
                       </p>

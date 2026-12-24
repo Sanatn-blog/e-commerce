@@ -10,7 +10,7 @@ export interface PromoRules {
 }
 
 export const FREE_SHIPPING_MIN = 500;
-const SHIPPING_FEE = 50;
+export const SHIPPING_FEE = 50;
 const GST_RATE = 0.18;
 
 const roundToPaise = (amount: number) => Math.round(amount * 100) / 100;

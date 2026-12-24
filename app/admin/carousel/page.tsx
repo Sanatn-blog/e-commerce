@@ -6,6 +6,7 @@ import { Loader2, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import toast from "react-hot-toast";
 import CustomAlert from "../components/CustomAlert";
 import Modal from "../components/Modal";
+import { SlidesSkeleton } from "../components/skeletons";
 import {
   Badge,
   CHECKBOX,
@@ -15,7 +16,6 @@ import {
   ICON_BUTTON,
   INPUT,
   LoadError,
-  Loading,
   PANEL,
   PRIMARY_BUTTON,
   PageHeader,
@@ -331,11 +331,11 @@ export default function CarouselPage() {
         />
       )}
 
-      {loading || failed || slides.length === 0 ? (
+      {loading ? (
+        <SlidesSkeleton />
+      ) : failed || slides.length === 0 ? (
         <div className={PANEL}>
-          {loading ? (
-            <Loading label="Loading slides" />
-          ) : failed ? (
+          {failed ? (
             <LoadError
               message="Could not load slides."
               onRetry={() => {

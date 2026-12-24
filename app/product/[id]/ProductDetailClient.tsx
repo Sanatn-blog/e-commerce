@@ -30,6 +30,7 @@ import { useToast } from "@/app/context/ToastContext";
 import { useWishlist } from "@/app/context/WishlistContext";
 import { formatCurrency } from "@/lib/currency";
 import { FREE_SHIPPING_MIN } from "@/lib/pricing";
+import { RETURN_DAYS } from "@/lib/storeInfo";
 import type { ShopLink } from "@/lib/shopLinks";
 import type { StoreProduct } from "@/lib/storeProducts";
 
@@ -59,7 +60,7 @@ const ASSURANCES = [
     icon: Truck,
     text: `Free shipping on orders over ${formatCurrency(FREE_SHIPPING_MIN)}`,
   },
-  { icon: RotateCcw, text: "Returns within 30 days of delivery" },
+  { icon: RotateCcw, text: `Returns within ${RETURN_DAYS} days of delivery` },
   { icon: ShieldCheck, text: "Secure payment" },
 ];
 

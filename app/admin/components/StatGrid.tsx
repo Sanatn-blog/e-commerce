@@ -4,15 +4,9 @@ export interface Stat {
   details?: string[];
 }
 
-export default function StatGrid({
-  stats,
-  className = "grid-cols-2 xl:grid-cols-4",
-}: {
-  stats: Stat[];
-  className?: string;
-}) {
+export default function StatGrid({ stats }: { stats: Stat[] }) {
   return (
-    <dl className={`grid gap-4 ${className}`}>
+    <dl className="grid grid-cols-2 gap-4 xl:grid-cols-4">
       {stats.map((stat) => (
         <div
           key={stat.label}
