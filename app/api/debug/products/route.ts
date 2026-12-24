@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import Product from "@/models/Product";
+import { blockInProduction } from "@/lib/devOnly";
 
 export async function GET() {
   try {
+    const blocked = blockInProduction();
+    if (blocked) return blocked;
+
     await connectDB();
 
     const allProducts = await Product.find({}).lean();

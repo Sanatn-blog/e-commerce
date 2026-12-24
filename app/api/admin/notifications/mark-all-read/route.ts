@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import Notification from "@/models/Notification";
+import { requireAdmin } from "@/lib/auth";
 
 export async function POST() {
   try {
+    const unauthorized = await requireAdmin();
+    if (unauthorized) return unauthorized;
+
     await connectDB();
 
     await Notification.updateMany({ unread: true }, { unread: false });

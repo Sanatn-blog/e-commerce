@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import Category from "@/models/Category";
 import { Types } from "mongoose";
+import { requireAdmin } from "@/lib/auth";
 
 interface CategoryLean {
   _id: Types.ObjectId;
@@ -21,6 +22,9 @@ interface CategoryLean {
 
 export async function GET() {
   try {
+    const unauthorized = await requireAdmin();
+    if (unauthorized) return unauthorized;
+
     await connectDB();
     const categories = (await Category.find()
       .populate("parentCategory", "name")
@@ -51,6 +55,9 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const unauthorized = await requireAdmin();
+    if (unauthorized) return unauthorized;
+
     await connectDB();
     const body = await request.json();
 

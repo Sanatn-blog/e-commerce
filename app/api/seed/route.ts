@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import Product from "@/models/Product";
+import { blockInProduction } from "@/lib/devOnly";
 
 export async function POST() {
   try {
+    const blocked = blockInProduction();
+    if (blocked) return blocked;
+
     await connectDB();
 
     // Check if products already exist
@@ -417,6 +421,9 @@ export async function POST() {
 // Optional: Add a DELETE endpoint to clear products
 export async function DELETE() {
   try {
+    const blocked = blockInProduction();
+    if (blocked) return blocked;
+
     await connectDB();
     const result = await Product.deleteMany({});
 
