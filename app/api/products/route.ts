@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import Product from "@/models/Product";
+import { categorySlugs } from "@/lib/productCategories";
 import { notifyNewProduct } from "@/lib/notificationHelper";
+import { requireAdmin } from "@/lib/auth";
 
 export async function GET(request: NextRequest) {
   try {
@@ -14,7 +16,7 @@ export async function GET(request: NextRequest) {
 
     // Build query
     const query: Record<string, any> = {};
-    if (category) query.category = category;
+    if (category) query.category = { $in: categorySlugs(category) };
     if (subcategory) {
       query.subcategory = { $regex: new RegExp(`^${subcategory}$`, "i") };
     }
@@ -55,6 +57,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const unauthorized = await requireAdmin();
+    if (unauthorized) return unauthorized;
+
     await connectDB();
     const body = await request.json();
 

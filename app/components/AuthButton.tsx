@@ -6,6 +6,36 @@ import Image from "next/image";
 import { User, LogOut, ChevronDown, Package } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 
+const ACCOUNT_LINKS = [
+  { href: "/account", label: "My Profile", icon: User },
+  { href: "/orders", label: "My Orders", icon: Package },
+];
+
+const FOCUS_RING =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600";
+const MENU_ITEM =
+  "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-rose-600";
+
+function Avatar({ src, name }: { src?: string; name?: string }) {
+  return (
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-rose-50 text-sm font-semibold text-rose-700">
+      {src ? (
+        <Image
+          src={src}
+          alt=""
+          width={36}
+          height={36}
+          className="h-full w-full object-cover"
+        />
+      ) : name ? (
+        name.trim().charAt(0).toUpperCase()
+      ) : (
+        <User size={18} />
+      )}
+    </span>
+  );
+}
+
 export default function AuthButton({
   onNavigate,
   isMobile = false,
@@ -18,192 +48,162 @@ export default function AuthButton({
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!isDropdownOpen) return;
+
     const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
+      if (!dropdownRef.current?.contains(event.target as Node)) {
         setIsDropdownOpen(false);
       }
     };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsDropdownOpen(false);
+    };
 
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isDropdownOpen]);
 
   if (loading) {
-    return (
-      <div className="h-10 w-24 bg-gray-200 animate-pulse rounded-lg"></div>
+    return isMobile ? (
+      <div className="h-11 animate-pulse rounded-lg bg-gray-100" />
+    ) : (
+      <div className="mx-1 h-9 w-9 animate-pulse rounded-full bg-gray-100" />
     );
   }
 
-  if (customer) {
-    const profileImage = (customer as { image?: string }).image || null;
-
-    // Mobile version - show as dropdown
+  if (!customer) {
     if (isMobile) {
       return (
-        <div className="relative" ref={dropdownRef}>
-          <button
-            onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-            className="w-full flex items-center gap-3 px-4 py-2.5 bg-red-50 rounded-lg hover:bg-red-100 transition"
+        <div className="grid grid-cols-2 gap-3">
+          <Link
+            href="/login"
+            onClick={onNavigate}
+            className={`flex min-h-11 items-center justify-center rounded-lg border border-gray-300 text-sm font-semibold text-gray-900 transition-colors hover:border-gray-900 ${FOCUS_RING}`}
           >
-            <div className="relative w-10 h-10 rounded-full overflow-hidden bg-white shadow-sm flex items-center justify-center shrink-0">
-              {profileImage ? (
-                <Image
-                  src={profileImage}
-                  alt={customer.name || "Profile"}
-                  width={40}
-                  height={40}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <User size={20} className="text-gray-600" />
-              )}
-            </div>
-            <div className="flex-1 min-w-0 text-left">
-              <p className="text-sm font-semibold text-gray-900 truncate">
-                {customer.name || "User"}
-              </p>
-              <p className="text-xs text-gray-600">{customer.email}</p>
-            </div>
-            <ChevronDown
-              size={18}
-              className={`text-gray-600 transition-transform shrink-0 ${isDropdownOpen ? "rotate-180" : ""
-                }`}
-            />
-          </button>
-
-          {isDropdownOpen && (
-            <div className="mt-1 bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden">
-              <Link
-                href="/account"
-                className="flex items-center gap-3 px-4 py-2.5 text-gray-700 hover:bg-red-50 hover:text-red-600 transition font-medium"
-                onClick={() => {
-                  setIsDropdownOpen(false);
-                  onNavigate?.();
-                }}
-              >
-                <User size={18} />
-                <span className="text-sm">Profile</span>
-              </Link>
-              <Link
-                href="/orders"
-                className="flex items-center gap-3 px-4 py-2.5 text-gray-700 hover:bg-red-50 hover:text-red-600 transition font-medium"
-                onClick={() => {
-                  setIsDropdownOpen(false);
-                  onNavigate?.();
-                }}
-              >
-                <Package size={18} />
-                <span className="text-sm">Orders</span>
-              </Link>
-              <button
-                onClick={() => {
-                  setIsDropdownOpen(false);
-                  onNavigate?.();
-                  logout();
-                }}
-                className="w-full flex items-center gap-3 px-4 py-2.5 text-red-600 hover:bg-red-50 transition font-medium border-t border-gray-100"
-              >
-                <LogOut size={18} />
-                <span className="text-sm">Logout</span>
-              </button>
-            </div>
-          )}
+            Login
+          </Link>
+          <Link
+            href="/register"
+            onClick={onNavigate}
+            className={`flex min-h-11 items-center justify-center rounded-lg bg-rose-600 text-sm font-semibold text-white transition-colors hover:bg-rose-700 ${FOCUS_RING}`}
+          >
+            Register
+          </Link>
         </div>
       );
     }
 
-    // Desktop version - show as dropdown
     return (
-      <div className="relative" ref={dropdownRef}>
-        <button
-          onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-          className="flex items-center gap-2 p-1 rounded-full hover:bg-gray-100 transition"
+      <>
+        {/* Not enough room for both buttons beside the links below xl */}
+        <Link
+          href="/login"
+          aria-label="Login or register"
+          className={`flex h-11 w-11 items-center justify-center rounded-full text-gray-700 transition-colors hover:bg-gray-100 hover:text-gray-900 xl:hidden ${FOCUS_RING}`}
         >
-          <div className="relative w-9 h-9 rounded-full overflow-hidden bg-gray-200 flex items-center justify-center">
-            {profileImage ? (
-              <Image
-                src={profileImage}
-                alt={customer.name || "Profile"}
-                width={36}
-                height={36}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <User size={20} className="text-gray-600" />
-            )}
-          </div>
-          <ChevronDown
-            size={16}
-            className={`transition-transform ${isDropdownOpen ? "rotate-180" : ""
-              }`}
-          />
-        </button>
+          <User size={21} strokeWidth={1.75} />
+        </Link>
+        <div className="ml-2 hidden items-center gap-2 xl:flex">
+          <Link
+            href="/login"
+            className={`flex h-10 items-center rounded-lg px-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 hover:text-gray-900 ${FOCUS_RING}`}
+          >
+            Login
+          </Link>
+          <Link
+            href="/register"
+            className={`flex h-10 items-center rounded-lg bg-rose-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-rose-700 ${FOCUS_RING}`}
+          >
+            Register
+          </Link>
+        </div>
+      </>
+    );
+  }
 
-        {isDropdownOpen && (
-          <div className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-50">
-            <div className="px-4 py-3 border-b border-gray-200">
-              <p className="text-sm font-semibold text-gray-900">
-                {customer.name || "User"}
-              </p>
-              <p className="text-xs text-gray-500">{customer.email}</p>
-            </div>
-            <Link
-              href="/account"
-              className="flex items-center gap-2 px-4 py-2 text-gray-700 hover:bg-gray-100 transition"
-              onClick={() => {
-                setIsDropdownOpen(false);
-                onNavigate?.();
-              }}
-            >
-              <User size={18} />
-              <span className="text-sm font-medium">View Profile</span>
-            </Link>
-            <Link
-              href="/orders"
-              className="flex items-center gap-2 px-4 py-2 text-gray-700 hover:bg-gray-100 transition"
-              onClick={() => {
-                setIsDropdownOpen(false);
-                onNavigate?.();
-              }}
-            >
-              <Package size={18} />
-              <span className="text-sm font-medium">My Orders</span>
-            </Link>
-            <button
-              onClick={() => {
-                setIsDropdownOpen(false);
-                logout();
-              }}
-              className="w-full flex items-center gap-2 px-4 py-2 text-red-600 hover:bg-red-50 transition"
-            >
-              <LogOut size={18} />
-              <span className="text-sm font-medium">Logout</span>
-            </button>
-          </div>
-        )}
+  const handleNavigate = () => {
+    setIsDropdownOpen(false);
+    onNavigate?.();
+  };
+
+  const identity = (
+    <div className="min-w-0">
+      <p className="truncate text-sm font-semibold text-gray-900">
+        {customer.name || "My Account"}
+      </p>
+      <p className="truncate text-xs text-gray-500">{customer.email}</p>
+    </div>
+  );
+
+  const menuItems = (
+    <>
+      {ACCOUNT_LINKS.map(({ href, label, icon: Icon }) => (
+        <Link
+          key={href}
+          href={href}
+          onClick={handleNavigate}
+          className={`${MENU_ITEM} text-gray-700 hover:bg-gray-100 hover:text-gray-900`}
+        >
+          <Icon size={18} strokeWidth={1.75} />
+          {label}
+        </Link>
+      ))}
+      <button
+        type="button"
+        onClick={() => {
+          handleNavigate();
+          logout();
+        }}
+        className={`${MENU_ITEM} text-rose-600 hover:bg-rose-50`}
+      >
+        <LogOut size={18} strokeWidth={1.75} />
+        Logout
+      </button>
+    </>
+  );
+
+  if (isMobile) {
+    return (
+      <div>
+        <div className="mb-2 flex items-center gap-3 px-3">
+          <Avatar src={customer.image} name={customer.name} />
+          {identity}
+        </div>
+        {menuItems}
       </div>
     );
   }
 
   return (
-    <div className="flex items-center gap-3">
-      <Link
-        href="/login"
-        className="px-4 py-2 text-gray-700 hover:text-gray-900 font-medium transition"
-        onClick={onNavigate}
+    <div className="relative" ref={dropdownRef}>
+      <button
+        type="button"
+        onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+        aria-label="My account"
+        aria-expanded={isDropdownOpen}
+        className={`flex h-11 items-center gap-1 rounded-full px-1 text-gray-600 transition-colors hover:bg-gray-100 xl:pr-2 ${FOCUS_RING}`}
       >
-        Login
-      </Link>
-      <Link
-        href="/register"
-        className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition"
-        onClick={onNavigate}
-      >
-        Register
-      </Link>
+        <Avatar src={customer.image} name={customer.name} />
+        <ChevronDown
+          size={16}
+          className={`hidden transition-transform xl:block ${
+            isDropdownOpen ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      {isDropdownOpen && (
+        <div className="absolute right-0 z-50 mt-4 w-60 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg">
+          <div className="mb-1.5 border-b border-gray-200 px-3 pt-2 pb-3">
+            {identity}
+          </div>
+          {menuItems}
+        </div>
+      )}
     </div>
   );
 }

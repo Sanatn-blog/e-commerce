@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import connectDB from "@/lib/mongodb";
-import Order from "@/models/Order";
+import Order, { type IOrder } from "@/models/Order";
 import Customer from "@/models/Customer";
 import { notifyOrderDelivered } from "@/lib/notificationHelper";
+import { OrderError } from "@/lib/orderError";
+import { returnStock, takeStock } from "@/lib/stock";
 
 export async function GET() {
   try {
@@ -35,6 +37,8 @@ export async function GET() {
           date: order.createdAt,
           items: order.items.length,
           subtotal: order.subtotal,
+          discount: order.discount,
+          promoCode: order.promoCode,
           shipping: order.shipping,
           tax: order.tax,
           total: order.total,
@@ -73,17 +77,33 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    await connectDB();
+    const db = await connectDB();
 
-    const order = await Order.findByIdAndUpdate(
-      orderId,
-      { status },
-      { new: true }
-    );
+    // Cancelling puts the items back in stock, and undoing a cancellation
+    // takes them out again. Saved together with the status or not at all.
+    await db.connection.transaction(async (session) => {
+      const previous: IOrder | null = await Order.findByIdAndUpdate(
+        orderId,
+        { status },
+        { session }
+      );
+      if (!previous) throw new OrderError("Order not found", 404);
 
-    if (!order) {
-      return NextResponse.json({ error: "Order not found" }, { status: 404 });
-    }
+      const wasCancelled = previous.status === "cancelled";
+      const isCancelled = status === "cancelled";
+      if (wasCancelled === isCancelled) return;
+
+      for (const { productId, name, stockTaken } of previous.items) {
+        if (!stockTaken) continue;
+        if (isCancelled) {
+          await returnStock(productId, stockTaken, session);
+        } else {
+          await takeStock({ productId, name, quantity: stockTaken }, session);
+        }
+      }
+    });
+
+    const order = await Order.findById(orderId);
 
     // Create notification when order is delivered
     if (status === "delivered") {
@@ -92,6 +112,12 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({ success: true, order });
   } catch (error) {
+    if (error instanceof OrderError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status }
+      );
+    }
     console.error("Error updating order:", error);
     return NextResponse.json(
       { error: "Failed to update order" },

@@ -2,10 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import connectDB from "@/lib/mongodb";
 import Admin from "@/models/Admin";
+import { requireAdmin } from "@/lib/auth";
 
-// This endpoint should be protected or removed after creating initial admin
+// Lets a logged-in admin add another one. Create the first admin with
+// scripts/create-admin.js
 export async function POST(request: NextRequest) {
   try {
+    const unauthorized = await requireAdmin();
+    if (unauthorized) return unauthorized;
+
     const { email, password, name } = await request.json();
 
     if (!email || !password || !name) {

@@ -3,9 +3,13 @@ import { cookies } from "next/headers";
 import { verifyCustomerToken } from "@/lib/customerAuth";
 import connectDB from "@/lib/mongodb";
 import Order from "@/models/Order";
+import { blockInProduction } from "@/lib/devOnly";
 
 export async function GET() {
   try {
+    const blocked = blockInProduction();
+    if (blocked) return blocked;
+
     const cookieStore = await cookies();
     const token = cookieStore.get("customer-token")?.value;
 

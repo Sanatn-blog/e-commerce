@@ -196,7 +196,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
 
         <div className="flex flex-col md:flex-row">
           {/* Left side - Image */}
-          <div className="hidden md:block md:w-1/2 relative bg-linear-to-br from-blue-500 to-purple-600">
+          <div className="hidden md:block md:w-1/2 relative bg-linear-to-br from-rose-500 to-rose-800">
             {authImage ? (
               <>
                 <Image
@@ -210,7 +210,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
               </>
             ) : null}
             <div className="absolute bottom-8 left-8 right-8 text-white">
-              <h3 className="text-3xl font-bold mb-2">Welcome to Our Store</h3>
+              <h3 className="text-3xl font-bold mb-2">Welcome to FashionStore</h3>
               <p className="text-lg opacity-90">
                 Discover amazing products and exclusive deals
               </p>
@@ -255,7 +255,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                     value={email}
                     onChange={(e) => setEmail(e.target.value.toLowerCase().trim())}
                     placeholder="your@email.com"
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition text-gray-900 bg-white"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-rose-500 focus:border-transparent outline-none transition text-gray-900 bg-white"
                     required
                   />
                   <p className="mt-2 text-xs text-gray-500">
@@ -266,7 +266,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition"
+                  className="w-full bg-rose-600 text-white py-3 rounded-lg font-semibold hover:bg-rose-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition"
                 >
                   {loading ? "Sending..." : "Send OTP"}
                 </button>
@@ -288,7 +288,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                       setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
                     }
                     placeholder="000000"
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg text-center text-2xl tracking-widest focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition text-gray-900 bg-white"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg text-center text-2xl tracking-widest focus:ring-2 focus:ring-rose-500 focus:border-transparent outline-none transition text-gray-900 bg-white"
                     maxLength={6}
                     required
                   />
@@ -300,7 +300,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                 <button
                   type="submit"
                   disabled={loading || otp.length !== 6}
-                  className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition"
+                  className="w-full bg-rose-600 text-white py-3 rounded-lg font-semibold hover:bg-rose-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition"
                 >
                   {loading
                     ? "Verifying..."
@@ -318,7 +318,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                     <button
                       type="button"
                       onClick={handleResendOTP}
-                      className="text-sm text-blue-600 hover:text-blue-700 font-medium"
+                      className="text-sm text-rose-600 hover:text-rose-700 font-medium"
                     >
                       Resend OTP
                     </button>
@@ -340,7 +340,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
                     placeholder="John"
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition text-gray-900 bg-white"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-rose-500 focus:border-transparent outline-none transition text-gray-900 bg-white"
                     required
                   />
                 </div>
@@ -358,7 +358,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
                     placeholder="Doe"
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition text-gray-900 bg-white"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-rose-500 focus:border-transparent outline-none transition text-gray-900 bg-white"
                     required
                   />
                 </div>
@@ -376,14 +376,14 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="9876543210"
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition text-gray-900 bg-white"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-rose-500 focus:border-transparent outline-none transition text-gray-900 bg-white"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition"
+                  className="w-full bg-rose-600 text-white py-3 rounded-lg font-semibold hover:bg-rose-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition"
                 >
                   {loading ? "Completing..." : "Complete Registration"}
                 </button>
@@ -401,7 +401,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                         setStep("email");
                         setError("");
                       }}
-                      className="text-blue-600 hover:text-blue-700 font-medium"
+                      className="text-rose-600 hover:text-rose-700 font-medium"
                     >
                       Register
                     </button>
@@ -415,7 +415,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                         setStep("email");
                         setError("");
                       }}
-                      className="text-blue-600 hover:text-blue-700 font-medium"
+                      className="text-rose-600 hover:text-rose-700 font-medium"
                     >
                       Login
                     </button>

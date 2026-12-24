@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
 
 const secret = new TextEncoder().encode(
   process.env.JWT_SECRET || "your-secret-key-change-this-in-production"
@@ -17,8 +18,10 @@ export async function createToken(payload: { adminId: string; email: string }) {
 
 export async function verifyToken(token: string) {
   try {
-    const verified = await jwtVerify(token, secret);
-    return verified.payload;
+    const { payload } = await jwtVerify(token, secret);
+    // Customer tokens are signed with the same secret, so a valid signature
+    // alone does not prove this is an admin
+    return typeof payload.adminId === "string" ? payload : null;
   } catch {
     return null;
   }
@@ -31,6 +34,16 @@ export async function getSession() {
   if (!token) return null;
 
   return await verifyToken(token);
+}
+
+// Returns a 401 response when the caller is not a logged-in admin, else null
+export async function requireAdmin() {
+  if (await getSession()) return null;
+
+  return NextResponse.json(
+    { success: false, error: "Unauthorized" },
+    { status: 401 }
+  );
 }
 
 export async function setSession(token: string) {

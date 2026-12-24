@@ -1,85 +1,38 @@
-import ProductCard from "../components/ProductCard";
+import CategoryProductsClient from "../components/CategoryProductsClient";
+import connectDB from "@/lib/mongodb";
+import Product from "@/models/Product";
+import { keepLastGoodPage } from "@/lib/pageData";
 
-const shoesProducts = [
-  {
-    id: 501,
-    name: "Running Shoes Pro",
-    price: 119,
-    originalPrice: 160,
-    image: "/products/running-shoes.jpg",
-    category: "Athletic",
-    rating: 4.8,
-    reviews: 567,
-  },
-  {
-    id: 502,
-    name: "Classic White Sneakers",
-    price: 79,
-    image: "/products/white-sneakers.jpg",
-    category: "Casual",
-    rating: 4.7,
-    reviews: 892,
-  },
-  {
-    id: 503,
-    name: "Leather Loafers",
-    price: 99,
-    originalPrice: 135,
-    image: "/products/loafers.jpg",
-    category: "Formal",
-    rating: 4.6,
-    reviews: 234,
-  },
-  {
-    id: 504,
-    name: "High-Top Basketball Shoes",
-    price: 139,
-    image: "/products/basketball-shoes.jpg",
-    category: "Sports",
-    rating: 4.9,
-    reviews: 421,
-  },
-  {
-    id: 505,
-    name: "Suede Chelsea Boots",
-    price: 149,
-    originalPrice: 199,
-    image: "/products/chelsea-boots.jpg",
-    category: "Boots",
-    rating: 4.8,
-    reviews: 312,
-  },
-  {
-    id: 506,
-    name: "Canvas Slip-Ons",
-    price: 49,
-    image: "/products/slip-ons.jpg",
-    category: "Casual",
-    rating: 4.5,
-    reviews: 678,
-  },
-  {
-    id: 507,
-    name: "Hiking Boots",
-    price: 129,
-    originalPrice: 170,
-    image: "/products/hiking-boots.jpg",
-    category: "Outdoor",
-    rating: 4.7,
-    reviews: 289,
-  },
-  {
-    id: 508,
-    name: "Summer Sandals",
-    price: 39,
-    image: "/products/sandals.jpg",
-    category: "Casual",
-    rating: 4.6,
-    reviews: 445,
-  },
-];
+// Refresh at most once a minute, so new stock and prices show without a deploy
+export const revalidate = 60;
 
-export default function Shoes() {
+async function getShoesProducts() {
+  try {
+    await connectDB();
+    const products = await Product.find({ category: "shoes" })
+      .sort({ createdAt: -1 })
+      .lean();
+    return products.map((product) => ({
+      id: product._id.toString(),
+      name: product.name,
+      price: product.price,
+      originalPrice: product.originalPrice,
+      stock: product.stock,
+      image: product.images?.[0]?.url || "",
+      category: product.category,
+      subcategory: product.subcategory,
+      rating: 0,
+      reviews: 0,
+    }));
+  } catch (error) {
+    console.error("Error fetching shoes products:", error);
+    keepLastGoodPage(error);
+    return [];
+  }
+}
+
+export default async function Shoes() {
+  const products = await getShoesProducts();
   return (
     <>
       <div className="bg-linear-to-r from-teal-600 to-cyan-600 text-white py-16">
@@ -94,38 +47,12 @@ export default function Shoes() {
         </div>
       </div>
 
-      <main className="grow">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
-            <p className="text-gray-600">
-              Showing{" "}
-              <span className="font-semibold">{shoesProducts.length}</span>{" "}
-              products
-            </p>
-            <div className="flex gap-4">
-              <select className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-gray-700">
-                <option>All Categories</option>
-                <option>Athletic</option>
-                <option>Casual</option>
-                <option>Formal</option>
-                <option>Boots</option>
-              </select>
-              <select className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-gray-700">
-                <option>Sort by: Featured</option>
-                <option>Price: Low to High</option>
-                <option>Price: High to Low</option>
-                <option>Best Rated</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {shoesProducts.map((product) => (
-              <ProductCard key={product.id} {...product} />
-            ))}
-          </div>
-        </div>
-      </main>
+      <CategoryProductsClient
+        initialProducts={products}
+        category="shoes"
+        subcategories={["Sneakers", "Running", "Formal"]}
+        ringColor="teal"
+      />
     </>
   );
 }

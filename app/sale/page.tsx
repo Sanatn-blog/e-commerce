@@ -1,6 +1,10 @@
 import SaleClient from "./SaleClient";
 import connectDB from "@/lib/mongodb";
 import Product from "@/models/Product";
+import { keepLastGoodPage } from "@/lib/pageData";
+
+// Refresh at most once a minute, so new stock and prices show without a deploy
+export const revalidate = 60;
 
 async function getSaleProducts() {
   try {
@@ -17,6 +21,7 @@ async function getSaleProducts() {
       name: product.name,
       price: product.price,
       originalPrice: product.originalPrice,
+      stock: product.stock,
       image: product.images?.[0]?.url || "/placeholder.jpg",
       category: product.category,
       rating: 4.5,
@@ -24,6 +29,7 @@ async function getSaleProducts() {
     }));
   } catch (error) {
     console.error("Error fetching sale products:", error);
+    keepLastGoodPage(error);
     return [];
   }
 }

@@ -1,11 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import mongoose from "mongoose";
+import connectDB from "@/lib/mongodb";
 import Contact from "@/models/Contact";
-
-const connectDB = async () => {
-  if (mongoose.connection.readyState >= 1) return;
-  await mongoose.connect(process.env.MONGODB_URI as string);
-};
 
 export async function POST(req: NextRequest) {
   try {

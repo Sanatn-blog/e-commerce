@@ -1,55 +1,75 @@
 import Link from "next/link";
+import Image from "next/image";
 
-export default function Hero() {
+interface HeroProps {
+  images?: string[];
+}
+
+// Shown when no carousel banners are active in the admin panel.
+export default function Hero({ images = [] }: HeroProps) {
+  const [main, side] = images;
+
   return (
-    <div className="relative bg-gradient-to-r from-rose-500 to-pink-600 text-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
-          <div>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold mb-6">
-              Summer Collection 2024
-            </h1>
-            <p className="text-lg sm:text-xl mb-8 text-rose-50">
-              Discover the latest trends in fashion. Up to 50% off on selected
-              items.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4">
-              <Link
-                href="/shop"
-                className="bg-white text-rose-600 px-8 py-3 rounded-lg font-semibold hover:bg-gray-100 transition text-center"
-              >
-                Shop Now
-              </Link>
-              <Link
-                href="/sale"
-                className="bg-transparent border-2 border-white px-8 py-3 rounded-lg font-semibold hover:bg-white hover:text-rose-600 transition text-center"
-              >
-                View Sale
-              </Link>
-            </div>
-          </div>
-          <div className="hidden lg:block">
-            <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-8 h-80 flex items-center justify-center">
-              <div className="text-white text-center">
-                <svg
-                  className="w-32 h-32 mx-auto"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={1.5}
-                    d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"
-                  />
-                </svg>
-                <p className="mt-4 text-lg font-semibold">Fashion Collection</p>
-              </div>
-            </div>
+    <section className="bg-rose-50">
+      <div
+        className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20 grid gap-10 items-center ${
+          main ? "lg:grid-cols-2" : ""
+        }`}
+      >
+        <div className="max-w-xl">
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-balance text-gray-900">
+            Everyday style for the whole family
+          </h1>
+          <p className="mt-5 text-lg text-gray-600">
+            Clothing, shoes and accessories for men, women and kids, with free
+            shipping on orders over ₹500.
+          </p>
+          <div className="mt-8 flex flex-col sm:flex-row gap-3">
+            <Link
+              href="/products"
+              className="inline-flex items-center justify-center min-h-12 px-8 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700 transition-colors"
+            >
+              Shop all products
+            </Link>
+            <Link
+              href="/sale"
+              className="inline-flex items-center justify-center min-h-12 px-8 rounded-lg border border-gray-300 bg-white text-gray-900 font-semibold hover:border-gray-900 transition-colors"
+            >
+              View sale
+            </Link>
           </div>
         </div>
+
+        {main && (
+          <div className="hidden lg:grid grid-cols-5 gap-4 h-[440px]">
+            <div
+              className={`relative rounded-2xl overflow-hidden bg-rose-100 ${
+                side ? "col-span-3" : "col-span-5"
+              }`}
+            >
+              <Image
+                src={main}
+                alt=""
+                fill
+                priority
+                sizes="(max-width: 1024px) 0px, 380px"
+                className="object-cover"
+              />
+            </div>
+            {side && (
+              <div className="relative col-span-2 mt-16 rounded-2xl overflow-hidden bg-rose-100">
+                <Image
+                  src={side}
+                  alt=""
+                  fill
+                  sizes="(max-width: 1024px) 0px, 250px"
+                  className="object-cover"
+                />
+              </div>
+            )}
+          </div>
+        )}
       </div>
-    </div>
+    </section>
   );
 }

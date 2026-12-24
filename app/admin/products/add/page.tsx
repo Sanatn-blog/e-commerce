@@ -156,9 +156,10 @@ export default function AddProductPage() {
         });
 
         const result = await response.json();
-        if (result.success) {
-          uploadedImages.push(result.data);
+        if (!result.success) {
+          throw new Error(result.error || "Failed to upload image");
         }
+        uploadedImages.push(result.data);
       }
       return uploadedImages;
     } catch (error) {

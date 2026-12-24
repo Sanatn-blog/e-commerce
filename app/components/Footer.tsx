@@ -17,7 +17,7 @@ export default function Footer() {
         <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-4 gap-8">
           {/* Company Info */}
           <div>
-            <h3 className="text-white text-lg font-semibold mb-4">Our Store</h3>
+            <h3 className="text-white text-lg font-semibold mb-4">FashionStore</h3>
             <p className="text-sm text-gray-400">
               Your trusted destination for quality products and exceptional
               service.
@@ -147,7 +147,7 @@ export default function Footer() {
         <div className="md:hidden space-y-4">
           {/* Company Info - Always visible on mobile */}
           <div className="pb-4 border-b border-gray-800">
-            <h3 className="text-white text-lg font-semibold mb-3">Our Store</h3>
+            <h3 className="text-white text-lg font-semibold mb-3">FashionStore</h3>
             <p className="text-sm text-gray-400">
               Your trusted destination for quality products and exceptional
               service.
@@ -316,7 +316,7 @@ export default function Footer() {
         {/* Bottom Bar */}
         <div className="border-t border-gray-800 mt-8 pt-6 sm:pt-8 text-sm text-center text-gray-400">
           <p>
-            &copy; {new Date().getFullYear()} Our Store. All rights reserved.
+            &copy; {new Date().getFullYear()} FashionStore. All rights reserved.
           </p>
         </div>
       </div>

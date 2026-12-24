@@ -26,7 +26,8 @@ interface CheckoutDetails {
 
 export default function PaymentPage() {
   const router = useRouter();
-  const { cart, clearCart } = useCart();
+  const { cart, clearCart, updatePrices, appliedPromo, setAppliedPromo } =
+    useCart();
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
   const [orderPlaced, setOrderPlaced] = useState(false);
@@ -40,6 +41,9 @@ export default function PaymentPage() {
   const [razorpayLoaded, setRazorpayLoaded] = useState(false);
 
   useEffect(() => {
+    // The cart is emptied once the order is placed; stay on the success screen
+    if (orderPlaced) return;
+
     const details = sessionStorage.getItem("checkoutDetails");
     const total = sessionStorage.getItem("orderTotal");
 
@@ -62,7 +66,38 @@ export default function PaymentPage() {
     return () => {
       document.body.removeChild(script);
     };
-  }, [cart, router]);
+  }, [cart, router, orderPlaced]);
+
+  // Sent with every order. The server works out the real total itself and
+  // refuses if it differs from the one shown here.
+  const orderRequest = {
+    items: cart,
+    promoCode: appliedPromo?.code,
+    expectedTotal: parseFloat(orderTotal),
+  };
+
+  // Returns the response data, or throws with the server's message after
+  // updating the page to any new prices.
+  const postOrder = async (url: string, body: object) => {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await response.json();
+
+    if (!response.ok) {
+      if (data.prices) {
+        const newTotal = data.total.toFixed(2);
+        sessionStorage.setItem("orderTotal", newTotal);
+        setOrderTotal(newTotal);
+        updatePrices(data.prices);
+        if (data.promoRemoved) setAppliedPromo(null);
+      }
+      throw new Error(data.error || "Something went wrong. Please try again.");
+    }
+    return data;
+  };
 
   const handleRazorpayPayment = async () => {
     if (!razorpayLoaded) {
@@ -75,21 +110,10 @@ export default function PaymentPage() {
 
     try {
       // Create Razorpay order
-      const orderResponse = await fetch("/api/razorpay/create-order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          amount: parseFloat(orderTotal),
-          currency: "INR",
-          receipt: `order_${Date.now()}`,
-        }),
-      });
-
-      if (!orderResponse.ok) {
-        throw new Error("Failed to create order");
-      }
-
-      const { orderId, amount, currency } = await orderResponse.json();
+      const { orderId, amount, currency } = await postOrder(
+        "/api/razorpay/create-order",
+        orderRequest
+      );
 
       // Razorpay options
       const options = {
@@ -109,47 +133,16 @@ export default function PaymentPage() {
         },
         handler: async function (response: any) {
           try {
-            // Verify payment
-            const verifyResponse = await fetch("/api/razorpay/verify-payment", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature,
-              }),
-            });
-
-            if (!verifyResponse.ok) {
-              throw new Error("Payment verification failed");
-            }
-
-            // Create order in database
-            const orderData = {
-              items: cart,
+            // The server verifies the payment before saving the order
+            await postOrder("/api/customer/orders", {
               customerDetails: checkoutDetails,
               paymentMethod: "razorpay",
               paymentDetails: {
-                paymentId: response.razorpay_payment_id,
                 orderId: response.razorpay_order_id,
+                paymentId: response.razorpay_payment_id,
+                signature: response.razorpay_signature,
               },
-              total: parseFloat(orderTotal),
-              status: "paid",
-            };
-
-            // Save order to database
-            const saveOrderResponse = await fetch("/api/customer/orders", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(orderData),
             });
-
-            if (!saveOrderResponse.ok) {
-              throw new Error("Failed to save order");
-            }
-
-            const { order } = await saveOrderResponse.json();
-            console.log("Order saved successfully:", order);
 
             // Clear cart and session storage
             clearCart();
@@ -162,8 +155,10 @@ export default function PaymentPage() {
             setTimeout(() => {
               router.push("/account?section=orders");
             }, 2000);
-          } catch (err: any) {
-            setError(err.message || "Payment verification failed");
+          } catch {
+            setError(
+              `Your payment went through, but we could not save the order. Please don't pay again. Contact us with payment ID ${response.razorpay_payment_id}.`
+            );
             setProcessing(false);
           }
         },
@@ -192,29 +187,11 @@ export default function PaymentPage() {
       setError("");
 
       try {
-        // Create order
-        const orderData = {
-          items: cart,
+        await postOrder("/api/customer/orders", {
+          ...orderRequest,
           customerDetails: checkoutDetails,
           paymentMethod: "cod",
-          paymentDetails: null,
-          total: parseFloat(orderTotal),
-          status: "pending",
-        };
-
-        // Save order to database
-        const saveOrderResponse = await fetch("/api/customer/orders", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(orderData),
         });
-
-        if (!saveOrderResponse.ok) {
-          throw new Error("Failed to save order");
-        }
-
-        const { order } = await saveOrderResponse.json();
-        console.log("Order saved successfully:", order);
 
         // Clear cart and session storage
         clearCart();
@@ -227,8 +204,12 @@ export default function PaymentPage() {
         setTimeout(() => {
           router.push("/account?section=orders");
         }, 2000);
-      } catch (err: any) {
-        setError("Order placement failed. Please try again.");
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Order placement failed. Please try again."
+        );
         setProcessing(false);
       }
     }
@@ -371,7 +352,7 @@ export default function PaymentPage() {
 
           {/* Order Summary */}
           <div className="lg:col-span-1">
-            <div className="bg-white rounded-lg shadow-sm p-6 sticky top-4">
+            <div className="bg-white rounded-lg shadow-sm p-6 sticky top-24">
               <h2 className="text-xl font-semibold text-gray-900 mb-6">
                 Order Summary
               </h2>

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "../context/CartContext";
+import { getOrderTotals } from "@/lib/pricing";
 import { Lock, User, MapPin, ArrowLeft, Plus, Check } from "lucide-react";
 import Link from "next/link";
 
@@ -34,7 +35,7 @@ interface CustomerDetails {
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { cart, cartTotal } = useCart();
+  const { cart, cartTotal, appliedPromo } = useCart();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showOtpModal, setShowOtpModal] = useState(false);
@@ -58,10 +59,10 @@ export default function CheckoutPage() {
     landmark: "",
   });
 
-  const subtotal = cartTotal;
-  const shipping = subtotal >= 500 ? 0 : 50;
-  const tax = subtotal * 0.18; // 18% GST
-  const total = subtotal + shipping + tax;
+  const { subtotal, discount, shipping, tax, total } = getOrderTotals(
+    cartTotal,
+    appliedPromo
+  );
 
   useEffect(() => {
     if (cart.length === 0) {
@@ -225,6 +226,9 @@ export default function CheckoutPage() {
     return true;
   };
 
+  // Customers sign in with their email, stored in lowercase
+  const loginEmail = customerDetails.email.trim().toLowerCase();
+
   const handleSendOtp = async () => {
     if (!validateForm()) return;
 
@@ -235,7 +239,7 @@ export default function CheckoutPage() {
       const res = await fetch("/api/auth/send-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: customerDetails.phone }),
+        body: JSON.stringify({ email: loginEmail }),
       });
 
       const data = await res.json();
@@ -266,6 +270,7 @@ export default function CheckoutPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          email: loginEmail,
           phone: customerDetails.phone,
           otp,
           name: customerDetails.name,
@@ -287,7 +292,6 @@ export default function CheckoutPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: customerDetails.email,
           address: customerDetails.address,
           address2: customerDetails.address2,
           city: customerDetails.city,
@@ -379,7 +383,6 @@ export default function CheckoutPage() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            email: customerDetails.email,
             address: customerDetails.address,
             address2: customerDetails.address2,
             city: customerDetails.city,
@@ -719,7 +722,7 @@ export default function CheckoutPage() {
 
           {/* Order Summary */}
           <div className="lg:col-span-1">
-            <div className="bg-white rounded-lg shadow-sm p-6 sticky top-4">
+            <div className="bg-white rounded-lg shadow-sm p-6 sticky top-24">
               <h2 className="text-xl font-semibold text-gray-900 mb-6">
                 Order Summary
               </h2>
@@ -742,6 +745,12 @@ export default function CheckoutPage() {
                   <span>Subtotal</span>
                   <span>₹{subtotal.toFixed(0)}</span>
                 </div>
+                {appliedPromo && discount > 0 && (
+                  <div className="flex justify-between text-green-600 font-medium">
+                    <span>Discount ({appliedPromo.code})</span>
+                    <span>-₹{discount.toFixed(0)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-gray-600">
                   <span>Shipping</span>
                   <span>
@@ -789,10 +798,10 @@ export default function CheckoutPage() {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg p-8 max-w-md w-full">
             <h3 className="text-2xl font-bold text-gray-900 mb-4">
-              Verify Phone Number
+              Verify Your Email
             </h3>
             <p className="text-gray-600 mb-6">
-              Enter the 6-digit OTP sent to {customerDetails.phone}
+              Enter the 6-digit OTP sent to {loginEmail}
             </p>
 
             <input

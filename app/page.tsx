@@ -1,8 +1,12 @@
 import HomePageClient from "./components/HomePageClient";
 import connectDB from "@/lib/mongodb";
 import Product from "@/models/Product";
+import { keepLastGoodPage } from "@/lib/pageData";
 import Category from "@/models/Category";
 import Carousel from "@/models/Carousel";
+
+// Refresh at most once a minute, so new stock and prices show without a deploy
+export const revalidate = 60;
 
 type MongoDocument = {
   _id: { toString: () => string };
@@ -20,6 +24,11 @@ async function getProducts() {
     // Convert MongoDB documents to plain objects and serialize dates
     return products.map((product) => {
       const doc = product as unknown as MongoDocument & {
+        name: string;
+        price: number;
+        originalPrice?: number;
+        category: string;
+        stock?: number;
         images?: Array<{ public_id: string; url: string; _id?: unknown }>;
         createdAt: Date;
         updatedAt: Date;
@@ -41,6 +50,7 @@ async function getProducts() {
     });
   } catch (error) {
     console.error("Failed to fetch products:", error);
+    keepLastGoodPage(error);
     return [];
   }
 }
@@ -74,6 +84,7 @@ async function getCategories() {
     });
   } catch (error) {
     console.error("Failed to fetch categories:", error);
+    keepLastGoodPage(error);
     return [];
   }
 }
@@ -84,8 +95,6 @@ async function getCarousels() {
     const carousels = await Carousel.find({ isActive: true })
       .sort({ order: 1 })
       .lean();
-
-    console.log("Server: Fetched carousels from DB:", carousels.length);
 
     const mappedCarousels = carousels.map((carousel) => {
       const doc = carousel as unknown as MongoDocument & {
@@ -105,21 +114,23 @@ async function getCarousels() {
         order: doc.order,
         isActive: doc.isActive,
       };
-      console.log("Server: Carousel item image URL:", result.image);
       return result;
     });
 
     return mappedCarousels;
   } catch (error) {
     console.error("Failed to fetch carousels:", error);
+    keepLastGoodPage(error);
     return [];
   }
 }
 
 export default async function Home() {
-  const products = await getProducts();
-  const categories = await getCategories();
-  const carousels = await getCarousels();
+  const [products, categories, carousels] = await Promise.all([
+    getProducts(),
+    getCategories(),
+    getCarousels(),
+  ]);
 
   return (
     <HomePageClient

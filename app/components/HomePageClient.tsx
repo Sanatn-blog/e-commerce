@@ -6,7 +6,7 @@ import AuthModal from "./AuthModal";
 import Hero from "./Hero";
 import Carousel from "./Carousel";
 import CategoryGrid from "./CategoryGrid";
-import FeaturedProducts from "./FeaturedProducts";
+import FeaturedProducts, { type Product } from "./FeaturedProducts";
 import PromoSection from "./PromoSection";
 import Features from "./Features";
 import Newsletter from "./Newsletter";
@@ -31,7 +31,7 @@ interface CarouselItem {
 }
 
 interface HomePageClientProps {
-  products: any[];
+  products: Product[];
   categories: Category[];
   carousels: CarouselItem[];
 }
@@ -51,11 +51,11 @@ export default function HomePageClient({
       const hasShownModal = sessionStorage.getItem("loginModalShown");
 
       if (!hasShownModal) {
-        // Small delay to let the page render first
+        // Let visitors browse for a while before asking them to log in
         const timer = setTimeout(() => {
           setShowAuthModal(true);
           sessionStorage.setItem("loginModalShown", "true");
-        }, 1000);
+        }, 15000);
 
         return () => clearTimeout(timer);
       }
@@ -68,13 +68,22 @@ export default function HomePageClient({
         isOpen={showAuthModal}
         onClose={() => setShowAuthModal(false)}
       />
-      {carousels.length > 0 ? <Carousel items={carousels} /> : <Hero />}
+      {carousels.length > 0 ? (
+        <Carousel items={carousels} />
+      ) : (
+        <Hero
+          images={products
+            .map((product) => product.images[0]?.url)
+            .filter(Boolean)
+            .slice(0, 2)}
+        />
+      )}
+      <Features />
       <main className="grow">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <CategoryGrid categories={categories} />
           <FeaturedProducts products={products} />
           <PromoSection />
-          <Features />
           <Newsletter />
         </div>
       </main>

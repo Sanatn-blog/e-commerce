@@ -459,7 +459,7 @@ export default function ProductsPageClient({
         <div className="flex gap-8">
           {/* Desktop Sidebar */}
           <aside className="hidden lg:block w-64 shrink-0">
-            <div className="sticky top-4 bg-white rounded-lg shadow-sm p-6">
+            <div className="sticky top-24 bg-white rounded-lg shadow-sm p-6">
               {renderFilterSidebar()}
             </div>
           </aside>

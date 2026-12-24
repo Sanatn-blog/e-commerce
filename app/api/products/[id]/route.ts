@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import Product from "@/models/Product";
 import { deleteImage } from "@/lib/cloudinary";
+import { requireAdmin } from "@/lib/auth";
 
 export async function GET(
   request: NextRequest,
@@ -49,6 +50,9 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const unauthorized = await requireAdmin();
+    if (unauthorized) return unauthorized;
+
     await connectDB();
     const { id } = await params;
     const body = await request.json();
@@ -138,6 +142,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const unauthorized = await requireAdmin();
+    if (unauthorized) return unauthorized;
+
     await connectDB();
     const { id } = await params;
     const product = await Product.findById(id);

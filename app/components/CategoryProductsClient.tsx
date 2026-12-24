@@ -8,6 +8,7 @@ interface Product {
   name: string;
   price: number;
   originalPrice?: number;
+  stock?: number;
   image: string;
   category: string;
   subcategory?: string;
@@ -101,7 +102,7 @@ export default function CategoryProductsClient({
             Showing <span className="font-semibold">{products.length}</span>{" "}
             products
           </p>
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-3 sm:gap-4">
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}

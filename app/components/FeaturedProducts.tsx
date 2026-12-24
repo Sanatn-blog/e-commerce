@@ -1,22 +1,17 @@
+import Link from "next/link";
 import ProductCard from "./ProductCard";
 
-interface Product {
+export interface Product {
   _id: string;
   name: string;
-  description: string;
   price: number;
   originalPrice?: number;
-  discount?: number;
   category: string;
   images: {
     public_id: string;
     url: string;
   }[];
-  stock: number;
-  sizes?: string[];
-  colors?: string[];
-  createdAt: string;
-  updatedAt: string;
+  stock?: number;
 }
 
 interface FeaturedProductsProps {
@@ -24,47 +19,47 @@ interface FeaturedProductsProps {
 }
 
 export default function FeaturedProducts({ products }: FeaturedProductsProps) {
-  if (!products || products.length === 0) {
-    return (
-      <section className="py-12">
-        <div className="flex items-center justify-between mb-8">
-          <h2 className="text-3xl font-bold text-gray-900">
-            Featured Products
-          </h2>
-        </div>
-        <div className="text-center py-12 text-gray-500">
-          No products available yet. Add products from the admin panel.
-        </div>
-      </section>
-    );
-  }
-
   return (
-    <section className="py-12">
-      <div className="flex items-center justify-between mb-8">
-        <h2 className="text-3xl font-bold text-gray-900">Featured Products</h2>
-        <a
-          href="/products"
-          className="text-rose-600 hover:text-rose-700 font-medium"
-        >
-          View All →
-        </a>
+    <section className="py-10 sm:py-14">
+      <div className="flex items-end justify-between gap-4 mb-6">
+        <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">
+          Latest products
+        </h2>
+        {products.length > 0 && (
+          <Link
+            href="/products"
+            className="shrink-0 py-1 text-rose-600 hover:text-rose-700 font-medium hover:underline underline-offset-4"
+          >
+            View all
+          </Link>
+        )}
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {products.map((product) => (
-          <ProductCard
-            key={product._id}
-            id={product._id}
-            name={product.name}
-            price={product.price}
-            originalPrice={product.originalPrice}
-            image={product.images[0]?.url || ""}
-            category={product.category}
-            rating={4.5}
-            reviews={0}
-          />
-        ))}
-      </div>
+
+      {products.length === 0 ? (
+        <div className="rounded-xl border border-gray-200 bg-white text-center px-6 py-12">
+          <p className="font-semibold text-gray-900">
+            No products to show right now
+          </p>
+          <p className="mt-1 text-gray-600">
+            Please check back soon, or subscribe below to hear about new styles.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+          {products.map((product) => (
+            <ProductCard
+              key={product._id}
+              id={product._id}
+              name={product.name}
+              price={product.price}
+              originalPrice={product.originalPrice}
+              image={product.images[0]?.url || ""}
+              category={product.category}
+              stock={product.stock}
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

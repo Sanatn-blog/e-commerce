@@ -8,6 +8,7 @@ export interface IOrderItem {
   originalPrice?: number;
   discount?: number;
   quantity: number;
+  stockTaken?: number;
   size?: string;
   color?: string;
 }
@@ -28,6 +29,8 @@ export interface IOrder extends Document {
   orderNumber: string;
   items: IOrderItem[];
   subtotal: number;
+  discount: number;
+  promoCode?: string;
   shipping: number;
   tax: number;
   total: number;
@@ -35,6 +38,8 @@ export interface IOrder extends Document {
   shippingAddress: IShippingAddress;
   paymentMethod: string;
   paymentStatus: "pending" | "paid" | "failed" | "refunded";
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
   trackingNumber?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -61,6 +66,9 @@ const OrderSchema: Schema = new Schema(
         originalPrice: Number,
         discount: Number,
         quantity: { type: Number, required: true },
+        // How many were taken from stock, so cancelling returns exactly that.
+        // Not set on orders from before stock was tracked.
+        stockTaken: Number,
         size: String,
         color: String,
       },
@@ -69,6 +77,11 @@ const OrderSchema: Schema = new Schema(
       type: Number,
       required: true,
     },
+    discount: {
+      type: Number,
+      default: 0,
+    },
+    promoCode: String,
     shipping: {
       type: Number,
       default: 0,
@@ -105,6 +118,9 @@ const OrderSchema: Schema = new Schema(
       enum: ["pending", "paid", "failed", "refunded"],
       default: "pending",
     },
+    // One order per payment. Sparse, as cash on delivery orders have none.
+    razorpayOrderId: { type: String, unique: true, sparse: true },
+    razorpayPaymentId: String,
     trackingNumber: String,
   },
   {

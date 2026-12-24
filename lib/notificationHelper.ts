@@ -41,6 +41,20 @@ export async function notifyLowStock(productId: string, productName: string) {
   );
 }
 
+export async function notifyStockShortage(
+  orderId: string,
+  orderNumber: string,
+  productNames: string[]
+) {
+  await createNotification(
+    "order",
+    "Paid Order Short of Stock",
+    `Order #${orderNumber} is paid, but there is not enough stock of: ${productNames.join(", ")}`,
+    orderId,
+    "Order"
+  );
+}
+
 export async function notifyOrderDelivered(
   orderId: string,
   orderNumber: string

@@ -34,7 +34,7 @@ export default function AdminSettingsPage() {
       const res = await fetch("/api/admin/settings");
       if (!res.ok) {
         if (res.status === 401) {
-          router.push("/admin/login");
+          router.push("/e-admin/login");
           return;
         }
         throw new Error("Failed to fetch settings");
@@ -161,7 +161,7 @@ export default function AdminSettingsPage() {
 
       if (newEmail) {
         setTimeout(() => {
-          router.push("/admin/login");
+          router.push("/e-admin/login");
         }, 2000);
       }
     } catch (error) {
