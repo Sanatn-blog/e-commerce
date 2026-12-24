@@ -1,146 +1,98 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { CalendarDays, MapPin, Truck } from "lucide-react";
+import HelpPage, {
+  HelpSection,
+  KeyFacts,
+  Steps,
+} from "../components/HelpPage";
+import { TEXT_ACTION } from "../components/formStyles";
+import { formatCurrency } from "@/lib/currency";
+import { FREE_SHIPPING_MIN, SHIPPING_FEE } from "@/lib/pricing";
+
+export const metadata: Metadata = {
+  title: "Shipping | FashionStore",
+  description: "Shipping costs, delivery times and how to track your order.",
+};
+
 export default function ShippingPage() {
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="text-center mb-12">
-          <h1 className="text-4xl font-bold text-gray-900 mb-4">
-            Shipping Information
-          </h1>
-          <p className="text-xl text-gray-600">
-            Everything you need to know about our shipping policies
-          </p>
-        </div>
+    <HelpPage
+      current="/shipping"
+      title="Shipping"
+      description="What delivery costs, how long it takes and how to follow your order."
+    >
+      <KeyFacts
+        facts={[
+          {
+            icon: Truck,
+            title: `Free from ${formatCurrency(FREE_SHIPPING_MIN)}`,
+            text: `${formatCurrency(SHIPPING_FEE)} on smaller orders`,
+          },
+          {
+            icon: CalendarDays,
+            title: "5 to 7 business days",
+            text: "After your order has shipped",
+          },
+          {
+            icon: MapPin,
+            title: "Across India",
+            text: "To any address with a valid PIN code",
+          },
+        ]}
+      />
 
-        <div className="space-y-6">
-          {/* Shipping Methods */}
-          <div className="bg-white rounded-lg shadow-md p-8">
-            <h2 className="text-2xl font-semibold text-gray-900 mb-4">
-              Shipping Methods
-            </h2>
-            <div className="space-y-4">
-              <div className="border-b pb-4">
-                <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                  Standard Shipping
-                </h3>
-                <p className="text-gray-700 mb-2">
-                  Delivery in 5-7 business days
-                </p>
-                <p className="text-gray-600">
-                  Cost: ₹50 (Free on orders over ₹500)
-                </p>
-              </div>
-              <div className="border-b pb-4">
-                <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                  Express Shipping
-                </h3>
-                <p className="text-gray-700 mb-2">
-                  Delivery in 2-3 business days
-                </p>
-                <p className="text-gray-600">Cost: ₹100</p>
-              </div>
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                  Overnight Shipping
-                </h3>
-                <p className="text-gray-700 mb-2">Next business day delivery</p>
-                <p className="text-gray-600">Cost: ₹200</p>
-              </div>
-            </div>
-          </div>
+      <HelpSection id="cost" title="Shipping cost">
+        <p>
+          Shipping is free when your items come to{" "}
+          {formatCurrency(FREE_SHIPPING_MIN)} or more after any promo discount
+          and before GST. Below that it costs {formatCurrency(SHIPPING_FEE)} per
+          order. Your cart shows the exact amount before you check out.
+        </p>
+      </HelpSection>
 
-          {/* Processing Time */}
-          <div className="bg-white rounded-lg shadow-md p-8">
-            <h2 className="text-2xl font-semibold text-gray-900 mb-4">
-              Processing Time
-            </h2>
-            <p className="text-gray-700 mb-4">
-              Orders are typically processed within 1-2 business days. You will
-              receive a confirmation email once your order has been placed, and
-              a shipping confirmation with tracking information once your order
-              has been shipped.
-            </p>
-            <p className="text-gray-700">
-              Please note that processing times may be longer during peak
-              seasons and holidays.
-            </p>
-          </div>
+      <HelpSection id="after-ordering" title="After you order">
+        <Steps
+          steps={[
+            {
+              title: "We prepare your order",
+              text: "This usually takes 1 to 2 business days, and can take longer during sales and holidays.",
+            },
+            {
+              title: "We ship it",
+              text: "The status of your order changes to Shipped. If the courier gives us a tracking number, you'll find it on the order's page.",
+            },
+            {
+              title: "It arrives",
+              text: "Standard delivery takes 5 to 7 business days. If you chose cash on delivery, you pay when it arrives.",
+            },
+          ]}
+        />
+      </HelpSection>
 
-          {/* Tracking Your Order */}
-          <div className="bg-white rounded-lg shadow-md p-8">
-            <h2 className="text-2xl font-semibold text-gray-900 mb-4">
-              Tracking Your Order
-            </h2>
-            <p className="text-gray-700 mb-4">
-              Once your order ships, you'll receive an email with a tracking
-              number. You can use this number to track your package on the
-              carrier's website.
-            </p>
-            <p className="text-gray-700">
-              You can also track your order by logging into your account and
-              viewing your order history.
-            </p>
-          </div>
+      <HelpSection id="tracking" title="Track your order">
+        <p>
+          Log in and open{" "}
+          <Link href="/account?section=orders" className={TEXT_ACTION}>
+            your orders
+          </Link>{" "}
+          to see where each one is. If you ordered without logging in first, use
+          the email address you entered at checkout.
+        </p>
+      </HelpSection>
 
-          {/* Shipping Restrictions */}
-          <div className="bg-white rounded-lg shadow-md p-8">
-            <h2 className="text-2xl font-semibold text-gray-900 mb-4">
-              Shipping Restrictions
-            </h2>
-            <ul className="space-y-2 text-gray-700">
-              <li className="flex items-start">
-                <span className="mr-2">•</span>
-                <span>We currently ship to all 50 US states</span>
-              </li>
-              <li className="flex items-start">
-                <span className="mr-2">•</span>
-                <span>
-                  International shipping is available to select countries
-                </span>
-              </li>
-              <li className="flex items-start">
-                <span className="mr-2">•</span>
-                <span>We do not ship to PO boxes for certain items</span>
-              </li>
-              <li className="flex items-start">
-                <span className="mr-2">•</span>
-                <span>
-                  Some products may have shipping restrictions based on local
-                  regulations
-                </span>
-              </li>
-            </ul>
-          </div>
-
-          {/* Shipping Issues */}
-          <div className="bg-white rounded-lg shadow-md p-8">
-            <h2 className="text-2xl font-semibold text-gray-900 mb-4">
-              Shipping Issues
-            </h2>
-            <p className="text-gray-700 mb-4">
-              If your package is lost, damaged, or delayed, please contact our
-              customer service team immediately. We'll work with the carrier to
-              resolve the issue as quickly as possible.
-            </p>
-            <p className="text-gray-700">
-              For damaged items, please keep all packaging materials and take
-              photos of the damage for our records.
-            </p>
-          </div>
-
-          {/* Contact */}
-          <div className="bg-blue-50 rounded-lg p-6 text-center">
-            <p className="text-gray-700 mb-4">
-              Have questions about shipping? We're here to help!
-            </p>
-            <a
-              href="/contact"
-              className="inline-block bg-blue-600 text-white px-6 py-3 rounded-md hover:bg-blue-700 transition-colors"
-            >
-              Contact Us
-            </a>
-          </div>
-        </div>
-      </div>
-    </div>
+      <HelpSection id="problems" title="Late, lost or damaged orders">
+        <p>
+          <Link href="/contact" className={TEXT_ACTION}>
+            Contact us
+          </Link>{" "}
+          with your order number and we&apos;ll take it up with the courier.
+        </p>
+        <p>
+          If something arrived damaged, keep the packaging and take a few photos
+          of the damage. They help us sort it out faster.
+        </p>
+      </HelpSection>
+    </HelpPage>
   );
 }

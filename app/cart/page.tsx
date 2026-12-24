@@ -17,6 +17,7 @@ import OrderTotals from "../components/OrderTotals";
 import { useCart } from "../context/CartContext";
 import { formatCurrency } from "@/lib/currency";
 import { FREE_SHIPPING_MIN, getOrderTotals } from "@/lib/pricing";
+import { RETURN_DAYS } from "@/lib/storeInfo";
 
 const SparkleEffect = dynamic(() => import("../components/SparkleEffect"), {
   ssr: false,
@@ -354,7 +355,7 @@ export default function CartPage() {
             </Link>
 
             <ul className="mt-4 space-y-2 border-t border-gray-200 pt-4 text-sm text-gray-600">
-              {["Secure checkout", "30 days return & exchange"].map((text) => (
+              {["Secure checkout", `${RETURN_DAYS} days return & exchange`].map((text) => (
                 <li key={text} className="flex items-center gap-2">
                   <Check
                     className="h-4 w-4 shrink-0 text-green-700"

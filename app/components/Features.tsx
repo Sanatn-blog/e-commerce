@@ -1,4 +1,5 @@
 import { Headphones, RotateCcw, ShieldCheck, Truck } from "lucide-react";
+import { RETURN_DAYS } from "@/lib/storeInfo";
 
 const features = [
   {
@@ -9,7 +10,7 @@ const features = [
   {
     icon: RotateCcw,
     title: "Easy returns",
-    description: "Within 30 days of delivery",
+    description: `Within ${RETURN_DAYS} days of delivery`,
   },
   {
     icon: ShieldCheck,
