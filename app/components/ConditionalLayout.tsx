@@ -10,7 +10,8 @@ export default function ConditionalLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const isAdminRoute = pathname?.startsWith("/admin");
+  const isAdminRoute =
+    pathname?.startsWith("/admin") || pathname?.startsWith("/e-admin");
 
   if (isAdminRoute) {
     return <>{children}</>;

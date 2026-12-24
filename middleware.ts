@@ -5,23 +5,23 @@ import { verifyToken } from "./lib/auth";
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Protect admin routes except login
-  if (pathname.startsWith("/admin") && pathname !== "/admin/login") {
+  // Protect admin routes. The login page is outside /admin
+  if (pathname.startsWith("/admin")) {
     const token = request.cookies.get("admin-token")?.value;
 
     if (!token) {
-      return NextResponse.redirect(new URL("/admin/login", request.url));
+      return NextResponse.redirect(new URL("/e-admin/login", request.url));
     }
 
     const payload = await verifyToken(token);
 
     if (!payload) {
-      return NextResponse.redirect(new URL("/admin/login", request.url));
+      return NextResponse.redirect(new URL("/e-admin/login", request.url));
     }
   }
 
   // Redirect to dashboard if already logged in and trying to access login
-  if (pathname === "/admin/login") {
+  if (pathname === "/e-admin/login") {
     const token = request.cookies.get("admin-token")?.value;
 
     if (token) {
@@ -36,5 +36,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: "/admin/:path*",
+  matcher: ["/admin/:path*", "/e-admin/login"],
 };

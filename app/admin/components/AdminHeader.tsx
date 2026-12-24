@@ -198,7 +198,7 @@ export default function AdminHeader() {
       await fetch("/api/admin/logout", {
         method: "POST",
       });
-      router.push("/admin/login");
+      router.push("/e-admin/login");
       router.refresh();
     } catch (error) {
       console.error("Logout error:", error);

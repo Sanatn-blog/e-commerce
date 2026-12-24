@@ -70,7 +70,7 @@ async function createAdmin() {
     console.log("👤 Name:", admin.name);
     console.log("� Passlword:", password);
     console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-    console.log("\n🌐 Login at: http://localhost:3000/admin/login");
+    console.log("\n🌐 Login at: http://localhost:3000/e-admin/login");
 
     await mongoose.connection.close();
     console.log("\n✅ Done!");
