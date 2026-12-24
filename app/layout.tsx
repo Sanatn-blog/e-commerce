@@ -6,6 +6,10 @@ import { CartProvider } from "./context/CartContext";
 import { AuthProvider } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
 import ConditionalLayout from "./components/ConditionalLayout";
+import { getShopLinks } from "@/lib/shopLinks";
+
+// Refresh at most once a minute, so the shop links follow the categories
+export const revalidate = 60;
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -25,11 +29,13 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const shopLinks = await getShopLinks();
+
   return (
     <html lang="en">
       <body
@@ -39,7 +45,9 @@ export default function RootLayout({
           <AuthProvider>
             <CartProvider>
               <WishlistProvider>
-                <ConditionalLayout>{children}</ConditionalLayout>
+                <ConditionalLayout shopLinks={shopLinks}>
+                  {children}
+                </ConditionalLayout>
               </WishlistProvider>
             </CartProvider>
           </AuthProvider>

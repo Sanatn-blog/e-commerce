@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import Category from "@/models/Category";
 import { Types } from "mongoose";
+import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 
 interface CategoryLean {
@@ -79,6 +80,9 @@ export async function POST(request: NextRequest) {
 
     const category = await Category.create(body);
     const plainCategory = category.toObject();
+
+    // Every store page links to the categories
+    revalidatePath("/", "layout");
 
     return NextResponse.json({
       success: true,

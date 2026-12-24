@@ -1,19 +1,8 @@
 import Link from "next/link";
 import { Banknote, CreditCard } from "lucide-react";
+import type { ShopLink } from "@/lib/shopLinks";
 
 const LINK_GROUPS = [
-  {
-    title: "Shop",
-    links: [
-      { href: "/men", label: "Men" },
-      { href: "/women", label: "Women" },
-      { href: "/kids", label: "Kids" },
-      { href: "/shoes", label: "Shoes" },
-      { href: "/accessories", label: "Accessories" },
-      { href: "/new-arrivals", label: "New Arrivals" },
-      { href: "/sale", label: "Sale" },
-    ],
-  },
   {
     title: "Help",
     links: [
@@ -58,7 +47,7 @@ const FOCUS =
 
 const LINK = `text-sm text-gray-300 transition-colors hover:text-white ${FOCUS}`;
 
-export default function Footer() {
+export default function Footer({ shopLinks }: { shopLinks: ShopLink[] }) {
   return (
     <footer className="mt-auto bg-gray-900 text-gray-300 print:hidden">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -101,29 +90,31 @@ export default function Footer() {
             aria-label="Footer"
             className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3"
           >
-            {LINK_GROUPS.map((group) => (
-              // On phones the long Shop list sits beside the two short ones
-              <div
-                key={group.title}
-                className="first:row-span-2 sm:first:row-span-1"
-              >
-                <h2 className="text-sm font-semibold text-white">
-                  {group.title}
-                </h2>
-                <ul className="mt-2">
-                  {group.links.map((link) => (
-                    <li key={link.href}>
-                      <Link
-                        href={link.href}
-                        className={`inline-block py-2 sm:py-1.5 ${LINK}`}
-                      >
-                        {link.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+            {[{ title: "Shop", links: shopLinks }, ...LINK_GROUPS].map(
+              (group) => (
+                // On phones the long Shop list sits beside the two short ones
+                <div
+                  key={group.title}
+                  className="first:row-span-2 sm:first:row-span-1"
+                >
+                  <h2 className="text-sm font-semibold text-white">
+                    {group.title}
+                  </h2>
+                  <ul className="mt-2">
+                    {group.links.map((link) => (
+                      <li key={link.href}>
+                        <Link
+                          href={link.href}
+                          className={`inline-block py-2 sm:py-1.5 ${LINK}`}
+                        >
+                          {link.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ),
+            )}
           </nav>
         </div>
 

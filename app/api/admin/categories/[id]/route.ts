@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import Category from "@/models/Category";
+import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 
 export async function GET(
@@ -91,6 +92,9 @@ export async function PUT(
       );
     }
 
+    // Every store page links to the categories
+    revalidatePath("/", "layout");
+
     return NextResponse.json({
       success: true,
       category: {
@@ -135,6 +139,9 @@ export async function PATCH(
         { status: 404 }
       );
     }
+
+    // Every store page links to the categories
+    revalidatePath("/", "layout");
 
     return NextResponse.json({
       success: true,
@@ -183,6 +190,9 @@ export async function DELETE(
         { status: 404 }
       );
     }
+
+    // Every store page links to the categories
+    revalidatePath("/", "layout");
 
     return NextResponse.json({
       success: true,
