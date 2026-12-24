@@ -1,91 +1,28 @@
 "use client";
 
-import {
-  Bell,
-  Search,
-  User,
-  LogOut,
-  Clock,
-  Package,
-  ShoppingCart,
-  AlertCircle,
-  CheckCircle,
-} from "lucide-react";
+import { Bell, Menu, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useEffect, useRef, useCallback } from "react";
-
-interface Notification {
-  _id: string;
-  type: "order" | "stock" | "delivery" | "product" | "user" | "payment";
-  title: string;
-  message: string;
-  unread: boolean;
-  createdAt: string;
-  relatedId?: string;
-  relatedModel?: string;
-}
+import {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  type FormEvent,
+} from "react";
+import { ADMIN_MENU_ID } from "./AdminSidebar";
+import {
+  notificationHref,
+  notificationStyle,
+  timeAgo,
+  type Notification,
+} from "./notifications";
 
 export default function AdminHeader() {
   const router = useRouter();
-  const [currentTime, setCurrentTime] = useState("");
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const notificationRef = useRef<HTMLDivElement>(null);
-
-  const getNotificationIcon = (type: string) => {
-    switch (type) {
-      case "order":
-        return {
-          icon: ShoppingCart,
-          color: "text-blue-600",
-          bgColor: "bg-blue-50",
-        };
-      case "stock":
-        return {
-          icon: AlertCircle,
-          color: "text-orange-600",
-          bgColor: "bg-orange-50",
-        };
-      case "delivery":
-        return {
-          icon: CheckCircle,
-          color: "text-green-600",
-          bgColor: "bg-green-50",
-        };
-      case "product":
-        return {
-          icon: Package,
-          color: "text-purple-600",
-          bgColor: "bg-purple-50",
-        };
-      case "user":
-        return {
-          icon: User,
-          color: "text-indigo-600",
-          bgColor: "bg-indigo-50",
-        };
-      case "payment":
-        return {
-          icon: ShoppingCart,
-          color: "text-emerald-600",
-          bgColor: "bg-emerald-50",
-        };
-      default:
-        return { icon: Bell, color: "text-gray-600", bgColor: "bg-gray-50" };
-    }
-  };
-
-  const getTimeAgo = (dateString: string) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const seconds = Math.floor((now.getTime() - date.getTime()) / 1000);
-
-    if (seconds < 60) return "Just now";
-    if (seconds < 3600) return `${Math.floor(seconds / 60)} minutes ago`;
-    if (seconds < 86400) return `${Math.floor(seconds / 3600)} hours ago`;
-    return `${Math.floor(seconds / 86400)} days ago`;
-  };
 
   const fetchNotifications = useCallback(async () => {
     try {
@@ -107,20 +44,10 @@ export default function AdminHeader() {
       markAsRead(notification._id);
     }
 
-    // Redirect based on notification type and relatedId
-    if (notification.relatedId && notification.relatedModel) {
+    const href = notificationHref(notification);
+    if (href) {
       setShowNotifications(false);
-
-      switch (notification.relatedModel) {
-        case "Order":
-          router.push(`/admin/orders?orderId=${notification.relatedId}`);
-          break;
-        case "Product":
-          router.push(`/admin/products?productId=${notification.relatedId}`);
-          break;
-        default:
-          break;
-      }
+      router.push(href);
     }
   };
 
@@ -149,24 +76,6 @@ export default function AdminHeader() {
   };
 
   useEffect(() => {
-    const updateTime = () => {
-      const now = new Date();
-      setCurrentTime(
-        now.toLocaleTimeString("en-US", {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-        })
-      );
-    };
-
-    updateTime();
-    const interval = setInterval(updateTime, 1000);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  useEffect(() => {
     // Poll for new notifications every 10 seconds
     const interval = setInterval(fetchNotifications, 10000);
 
@@ -189,158 +98,149 @@ export default function AdminHeader() {
       }
     };
 
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShowNotifications(false);
+    };
+
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
   }, []);
 
-  const handleLogout = async () => {
-    try {
-      await fetch("/api/admin/logout", {
-        method: "POST",
-      });
-      router.push("/e-admin/login");
-      router.refresh();
-    } catch (error) {
-      console.error("Logout error:", error);
-    }
+  const handleSearch = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const query = String(new FormData(event.currentTarget).get("q")).trim();
+    if (query) router.push(`/admin/orders?q=${encodeURIComponent(query)}`);
   };
 
   return (
-    <header className="bg-white shadow-sm border-b border-gray-200">
-      <div className="flex items-center justify-between px-6 py-4">
-        <div className="flex items-center flex-1">
-          <div className="relative w-96">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-            <input
-              type="text"
-              placeholder="Search..."
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 placeholder:text-gray-400"
-            />
-          </div>
-        </div>
-        <div className="flex items-center space-x-4">
-          <div className="flex items-center space-x-2 px-3 py-2 bg-gray-50 rounded-lg">
-            <Clock className="w-5 h-5 text-gray-600" />
-            <span className="text-sm font-medium text-gray-900">
-              {currentTime}
-            </span>
-          </div>
-          <div className="relative" ref={notificationRef}>
-            <button
-              onClick={() => setShowNotifications(!showNotifications)}
-              className="relative p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-            >
-              <Bell className="w-6 h-6" />
-              {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center text-white text-xs font-bold">
-                  {unreadCount}
-                </span>
-              )}
-            </button>
-
-            {showNotifications && (
-              <div className="absolute right-0 mt-2 w-96 bg-white rounded-lg shadow-xl border border-gray-200 z-50">
-                <div className="p-4 border-b border-gray-200">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-semibold text-gray-900">
-                      Notifications
-                    </h3>
-                    <div className="flex items-center gap-2">
-                      {unreadCount > 0 && (
-                        <>
-                          <span className="text-xs bg-red-100 text-red-600 px-2 py-1 rounded-full font-medium">
-                            {unreadCount} new
-                          </span>
-                          <button
-                            onClick={markAllAsRead}
-                            className="text-xs text-blue-600 hover:text-blue-700 font-medium"
-                          >
-                            Mark all read
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="max-h-96 overflow-y-auto">
-                  {notifications.length === 0 ? (
-                    <div className="p-8 text-center text-gray-500">
-                      <Bell className="w-12 h-12 mx-auto mb-2 text-gray-300" />
-                      <p className="text-sm">No notifications yet</p>
-                    </div>
-                  ) : (
-                    notifications.map((notification) => {
-                      const {
-                        icon: Icon,
-                        color,
-                        bgColor,
-                      } = getNotificationIcon(notification.type);
-                      return (
-                        <div
-                          key={notification._id}
-                          onClick={() => handleNotificationClick(notification)}
-                          className={`p-4 border-b border-gray-100 hover:bg-gray-50 cursor-pointer transition-colors ${
-                            notification.unread ? "bg-blue-50/30" : ""
-                          }`}
-                        >
-                          <div className="flex items-start space-x-3">
-                            <div className={`p-2 rounded-lg ${bgColor}`}>
-                              <Icon className={`w-5 h-5 ${color}`} />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-start justify-between">
-                                <p className="text-sm font-semibold text-gray-900">
-                                  {notification.title}
-                                </p>
-                                {notification.unread && (
-                                  <span className="w-2 h-2 bg-blue-600 rounded-full mt-1"></span>
-                                )}
-                              </div>
-                              <p className="text-sm text-gray-600 mt-1">
-                                {notification.message}
-                              </p>
-                              <p className="text-xs text-gray-400 mt-2">
-                                {getTimeAgo(notification.createdAt)}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-
-                <div className="p-3 border-t border-gray-200">
-                  <button
-                    onClick={() => {
-                      setShowNotifications(false);
-                      router.push("/admin/notifications");
-                    }}
-                    className="w-full text-center text-sm text-blue-600 hover:text-blue-700 font-medium"
-                  >
-                    View All Notifications
-                  </button>
-                </div>
-              </div>
+    <header className="shrink-0 border-b border-gray-200 bg-white">
+      <div className="flex h-16 items-center gap-2 px-4 sm:px-6">
+        <button
+          type="button"
+          popoverTarget={ADMIN_MENU_ID}
+          aria-label="Open menu"
+          className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-lg text-gray-700 transition-colors hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-rose-600 lg:hidden"
+        >
+          <Menu size={22} />
+        </button>
+        <form
+          role="search"
+          onSubmit={handleSearch}
+          className="relative max-w-md min-w-0 flex-1"
+        >
+          <Search
+            size={18}
+            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-400"
+          />
+          <input
+            type="search"
+            name="q"
+            aria-label="Search orders by order number, customer name, phone or email"
+            placeholder="Search orders"
+            className="h-10 w-full rounded-lg border border-gray-300 bg-white pr-3 pl-10 text-base text-gray-900 transition-colors placeholder:text-gray-500 hover:border-gray-400 focus:border-rose-600 focus:ring-1 focus:ring-rose-600 focus:outline-none sm:text-sm"
+          />
+        </form>
+        <div className="relative ml-auto" ref={notificationRef}>
+          <button
+            type="button"
+            onClick={() => setShowNotifications(!showNotifications)}
+            aria-expanded={showNotifications}
+            aria-label={
+              unreadCount > 0
+                ? `Notifications, ${unreadCount} unread`
+                : "Notifications"
+            }
+            className="relative flex size-11 items-center justify-center rounded-lg text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-rose-600"
+          >
+            <Bell size={20} />
+            {unreadCount > 0 && (
+              <span className="absolute top-1 right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] leading-none font-semibold text-white">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
             )}
-          </div>
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-gray-300 rounded-full flex items-center justify-center">
-              <User className="w-6 h-6 text-gray-600" />
+          </button>
+
+          {showNotifications && (
+            <div className="absolute right-0 z-50 mt-2 w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg sm:w-96">
+              <div className="flex min-h-13 items-center justify-between border-b border-gray-200 px-4">
+                <h2 className="text-sm font-semibold text-gray-900">
+                  Notifications
+                </h2>
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={markAllAsRead}
+                    className="rounded py-2 text-sm font-medium text-rose-700 hover:text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-600"
+                  >
+                    Mark all read
+                  </button>
+                )}
+              </div>
+
+              <div className="max-h-96 divide-y divide-gray-100 overflow-y-auto">
+                {notifications.length === 0 ? (
+                  <p className="px-4 py-10 text-center text-sm text-gray-500">
+                    No notifications yet
+                  </p>
+                ) : (
+                  notifications.map((notification) => {
+                    const { icon: Icon, color } = notificationStyle(
+                      notification.type
+                    );
+                    return (
+                      <button
+                        type="button"
+                        key={notification._id}
+                        onClick={() => handleNotificationClick(notification)}
+                        className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-rose-600"
+                      >
+                        <span className={`rounded-lg p-2 ${color}`}>
+                          <Icon size={18} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span
+                            className={`block text-sm text-gray-900 ${
+                              notification.unread
+                                ? "font-semibold"
+                                : "font-medium"
+                            }`}
+                          >
+                            {notification.title}
+                          </span>
+                          <span className="mt-0.5 block text-sm break-words text-gray-600">
+                            {notification.message}
+                          </span>
+                          <span className="mt-1 block text-xs text-gray-500">
+                            {timeAgo(notification.createdAt)}
+                          </span>
+                        </span>
+                        {notification.unread && (
+                          <span className="mt-1.5 size-2 shrink-0 rounded-full bg-rose-600">
+                            <span className="sr-only">Unread</span>
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowNotifications(false);
+                  router.push("/admin/notifications");
+                }}
+                className="min-h-11 w-full border-t border-gray-200 text-sm font-medium text-rose-700 transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-rose-600"
+              >
+                View all notifications
+              </button>
             </div>
-            <div>
-              <p className="text-sm font-medium text-gray-900">Admin User</p>
-              <p className="text-xs text-gray-500">admin@store.com</p>
-            </div>
-            <button
-              onClick={handleLogout}
-              className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg"
-              title="Logout"
-            >
-              <LogOut className="w-5 h-5" />
-            </button>
-          </div>
+          )}
         </div>
       </div>
     </header>

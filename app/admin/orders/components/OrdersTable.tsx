@@ -1,10 +1,32 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Fragment, useState, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
-import { Eye, RefreshCw, X, Search, Filter } from "lucide-react";
+import { Eye, RefreshCw } from "lucide-react";
+import { formatCurrency } from "@/lib/currency";
+import { refreshAdminCounts } from "../../components/AdminSidebar";
 import CustomAlert from "../../components/CustomAlert";
+import {
+  EmptyState,
+  FILTER_SELECT,
+  ICON_BUTTON,
+  LoadError,
+  Loading,
+  ORDER_STATUSES,
+  ORDER_STATUS_COLORS,
+  PANEL,
+  ROW,
+  SECONDARY_BUTTON,
+  SearchInput,
+  TABLE_HEAD,
+  TD,
+  TH,
+  TOOLBAR,
+  formatTime,
+  plural,
+} from "../../components/ui";
 import { useCustomAlert } from "../../hooks/useCustomAlert";
+import OrderDetails from "./OrderDetails";
 
 interface OrderItem {
   productId: string;
@@ -18,7 +40,7 @@ interface OrderItem {
   color?: string;
 }
 
-interface Order {
+export interface Order {
   id: string;
   orderNumber: string;
   customer: {
@@ -50,14 +72,6 @@ interface Order {
   };
 }
 
-const statusColors: Record<string, string> = {
-  pending: "bg-yellow-100 text-yellow-800",
-  processing: "bg-blue-100 text-blue-800",
-  shipped: "bg-purple-100 text-purple-800",
-  delivered: "bg-green-100 text-green-800",
-  cancelled: "bg-red-100 text-red-800",
-};
-
 export default function OrdersTable() {
   const searchParams = useSearchParams();
   const [orders, setOrders] = useState<Order[]>([]);
@@ -65,13 +79,25 @@ export default function OrdersTable() {
   const [error, setError] = useState("");
   const { isOpen, config, showAlert, closeAlert, handleConfirm } = useCustomAlert();
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  // The header search and the dashboard link here with a search or a status
+  const linkedSearch = searchParams.get("q") ?? "";
+  const linkedStatus = searchParams.get("status") ?? "all";
+  const [searchQuery, setSearchQuery] = useState(linkedSearch);
+  const [statusFilter, setStatusFilter] = useState(linkedStatus);
   const [paymentFilter, setPaymentFilter] = useState("all");
+
+  // Follow a new link while this page is already open
+  const [appliedParams, setAppliedParams] = useState(searchParams);
+  if (appliedParams !== searchParams) {
+    setAppliedParams(searchParams);
+    setSearchQuery(linkedSearch);
+    setStatusFilter(linkedStatus);
+  }
+
+  const openedOrderId = useRef<string | null>(null);
 
   const fetchOrders = async () => {
     try {
-      setLoading(true);
       setError("");
       const response = await fetch("/api/admin/orders");
 
@@ -92,10 +118,17 @@ export default function OrdersTable() {
     fetchOrders();
   }, []);
 
+  const refresh = () => {
+    setLoading(true);
+    fetchOrders();
+  };
+
   // Handle orderId from notification
   useEffect(() => {
     const orderId = searchParams.get("orderId");
-    if (orderId && orders.length > 0) {
+    // Only once per link: orders also reload after a status change
+    if (orderId && orders.length > 0 && openedOrderId.current !== orderId) {
+      openedOrderId.current = orderId;
       const order = orders.find((o) => o.id === orderId);
       if (order) {
         setSelectedOrder(order);
@@ -106,9 +139,9 @@ export default function OrdersTable() {
           );
           if (orderRow) {
             orderRow.scrollIntoView({ behavior: "smooth", block: "center" });
-            orderRow.classList.add("bg-blue-100");
+            orderRow.classList.add("bg-rose-50");
             setTimeout(() => {
-              orderRow.classList.remove("bg-blue-100");
+              orderRow.classList.remove("bg-rose-50");
             }, 2000);
           }
         }, 100);
@@ -129,8 +162,8 @@ export default function OrdersTable() {
         throw new Error(data?.error || "Failed to update order status");
       }
 
-      // Refresh orders
       fetchOrders();
+      refreshAdminCounts();
     } catch (err) {
       showAlert({
         title: "Error",
@@ -180,471 +213,219 @@ export default function OrdersTable() {
     return dateB.getTime() - dateA.getTime();
   });
 
-  if (loading) {
+  if (loading && orders.length === 0) {
     return (
-      <div className="bg-white rounded-lg shadow p-12 text-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-        <p className="mt-4 text-gray-600">Loading orders...</p>
+      <div className={PANEL}>
+        <Loading label="Loading orders" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="bg-white rounded-lg shadow p-6">
-        <div className="text-center text-red-600">
-          <p>{error}</p>
-          <button
-            onClick={fetchOrders}
-            className="mt-4 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-          >
-            Retry
-          </button>
-        </div>
+      <div className={PANEL}>
+        <LoadError message={error} onRetry={refresh} />
       </div>
     );
   }
 
   if (orders.length === 0) {
     return (
-      <div className="bg-white rounded-lg shadow p-12 text-center">
-        <p className="text-gray-600 text-lg">No orders found</p>
-        <p className="text-gray-500 text-sm mt-2">
-          Orders will appear here once customers make purchases
-        </p>
+      <div className={PANEL}>
+        <EmptyState
+          title="No orders yet"
+          hint="Orders appear here when customers buy something."
+        />
       </div>
     );
   }
 
+  const isFiltered =
+    searchQuery !== "" || statusFilter !== "all" || paymentFilter !== "all";
+
   return (
     <>
       <CustomAlert
+        {...config}
         isOpen={isOpen}
         onClose={closeAlert}
         onConfirm={handleConfirm}
-        title={config.title}
-        message={config.message}
-        type={config.type}
-        confirmText={config.confirmText}
-        cancelText={config.cancelText}
       />
-      <div className="bg-white rounded-lg shadow">
-        <div className="p-4 border-b border-gray-200">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-semibold text-gray-900">
-              All Orders ({filteredOrders.length} of {orders.length})
-            </h2>
-            <button
-              onClick={fetchOrders}
-              className="flex items-center gap-2 px-3 py-2 text-sm text-blue-600 hover:bg-blue-50 rounded"
-            >
-              <RefreshCw className="w-4 h-4" />
-              Refresh
-            </button>
-          </div>
+      {selectedOrder && (
+        <OrderDetails
+          order={selectedOrder}
+          onClose={() => setSelectedOrder(null)}
+        />
+      )}
 
-          <div className="flex flex-wrap gap-3">
-            <div className="flex-1 min-w-[200px] relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search by order, customer, phone, email..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="text-gray-900 w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="text-gray-900 px-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="all">All Status</option>
-              <option value="pending">Pending</option>
-              <option value="processing">Processing</option>
-              <option value="shipped">Shipped</option>
-              <option value="delivered">Delivered</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-
-            <select
-              value={paymentFilter}
-              onChange={(e) => setPaymentFilter(e.target.value)}
-              className="text-gray-900 px-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="all">All Payments</option>
-              <option value="paid">Paid</option>
-              <option value="pending">Pending</option>
-            </select>
-
-            {(searchQuery ||
-              statusFilter !== "all" ||
-              paymentFilter !== "all") && (
-                <button
-                  onClick={() => {
-                    setSearchQuery("");
-                    setStatusFilter("all");
-                    setPaymentFilter("all");
-                  }}
-                  className="px-4 py-2 text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg"
-                >
-                  Clear Filters
-                </button>
-              )}
-          </div>
+      <div className={PANEL}>
+        <div className={TOOLBAR}>
+          <SearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search order, name, phone or email"
+          />
+          <select
+            aria-label="Order status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className={FILTER_SELECT}
+          >
+            <option value="all">All statuses</option>
+            {ORDER_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {status[0].toUpperCase() + status.slice(1)}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Payment status"
+            value={paymentFilter}
+            onChange={(e) => setPaymentFilter(e.target.value)}
+            className={FILTER_SELECT}
+          >
+            <option value="all">All payments</option>
+            <option value="paid">Paid</option>
+            <option value="pending">Payment pending</option>
+          </select>
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={loading}
+            aria-label="Refresh orders"
+            title="Refresh"
+            className={ICON_BUTTON}
+          >
+            <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
+          </button>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b border-gray-200">
-              <tr>
-                <th className="text-left py-3 px-6 text-sm font-semibold text-gray-700">
-                  Order Number
-                </th>
-                <th className="text-left py-3 px-6 text-sm font-semibold text-gray-700">
-                  Customer
-                </th>
-                <th className="text-left py-3 px-6 text-sm font-semibold text-gray-700">
-                  Time
-                </th>
-                <th className="text-left py-3 px-6 text-sm font-semibold text-gray-700">
-                  Items
-                </th>
-                <th className="text-left py-3 px-6 text-sm font-semibold text-gray-700">
-                  Amount
-                </th>
-                <th className="text-left py-3 px-6 text-sm font-semibold text-gray-700">
-                  Payment
-                </th>
-                <th className="text-left py-3 px-6 text-sm font-semibold text-gray-700">
-                  Status
-                </th>
-                <th className="text-left py-3 px-6 text-sm font-semibold text-gray-700">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {sortedDates.map((date) => (
-                <>
-                  <tr key={date} className="bg-gray-100">
-                    <td
-                      colSpan={8}
-                      className="py-3 px-6 text-sm font-semibold text-gray-700"
-                    >
-                      {date} ({groupedOrders[date].length}{" "}
-                      {groupedOrders[date].length === 1 ? "order" : "orders"})
-                    </td>
-                  </tr>
-                  {groupedOrders[date].map((order) => (
-                    <tr
-                      key={order.id}
-                      data-order-id={order.id}
-                      className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
-                    >
-                      <td className="py-4 px-6 text-sm font-medium text-gray-900">
-                        {order.orderNumber}
-                      </td>
-                      <td className="py-4 px-6 text-sm text-gray-900">
-                        <div>
-                          <div className="font-medium">{order.customer.name}</div>
-                          <div className="text-xs text-gray-500">
-                            {order.customer.phone}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-4 px-6 text-sm text-gray-600">
-                        {new Date(order.date).toLocaleTimeString("en-IN", {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                          hour12: true,
-                        })}
-                      </td>
-                      <td className="py-4 px-6 text-sm text-gray-600">
-                        {order.items}
-                      </td>
-                      <td className="py-4 px-6 text-sm text-gray-900 font-medium">
-                        ₹{order.total.toFixed(0)}
-                      </td>
-                      <td className="py-4 px-6 text-sm text-gray-600">
-                        <div className="text-xs">
-                          <div className="capitalize">{order.paymentMethod}</div>
-                          <div
-                            className={`${order.paymentStatus === "paid"
-                              ? "text-green-600"
-                              : "text-yellow-600"
-                              }`}
+
+        {filteredOrders.length === 0 ? (
+          <EmptyState title="No orders match your filters">
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setStatusFilter("all");
+                setPaymentFilter("all");
+              }}
+              className={SECONDARY_BUTTON}
+            >
+              Clear filters
+            </button>
+          </EmptyState>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className={TABLE_HEAD}>
+                <tr>
+                  <th className={TH}>Order</th>
+                  <th className={`${TH} hidden xl:table-cell`}>Phone</th>
+                  <th className={`${TH} hidden lg:table-cell`}>Items</th>
+                  <th className={`${TH} hidden sm:table-cell`}>Payment</th>
+                  <th className={`${TH} text-right`}>Total</th>
+                  <th className={TH}>Status</th>
+                  <th className={`${TH} hidden sm:table-cell`}>
+                    <span className="sr-only">Details</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {sortedDates.map((date) => (
+                  <Fragment key={date}>
+                    <tr>
+                      <th
+                        colSpan={7}
+                        scope="rowgroup"
+                        className="bg-gray-50/60 px-4 py-2 text-left text-xs font-medium text-gray-600 sm:px-5"
+                      >
+                        {date} · {plural(groupedOrders[date].length, "order")}
+                      </th>
+                    </tr>
+                    {groupedOrders[date].map((order) => (
+                      <tr key={order.id} data-order-id={order.id} className={ROW}>
+                        <td className={TD}>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOrder(order)}
+                            className="rounded text-left font-medium text-gray-900 hover:text-rose-700 hover:underline focus-visible:outline-2 focus-visible:outline-rose-600"
+                          >
+                            {order.customer.name}
+                          </button>
+                          <p className="mt-0.5 text-xs break-all text-gray-500">
+                            {order.orderNumber} · {formatTime(order.date)}
+                          </p>
+                        </td>
+                        <td className={`${TD} hidden xl:table-cell`}>
+                          {order.customer.phone}
+                        </td>
+                        <td className={`${TD} hidden lg:table-cell`}>
+                          {order.items}
+                        </td>
+                        <td className={`${TD} hidden sm:table-cell`}>
+                          <span className="uppercase">
+                            {order.paymentMethod}
+                          </span>
+                          <p
+                            className={`text-xs capitalize ${
+                              order.paymentStatus === "paid"
+                                ? "text-green-700"
+                                : "text-amber-700"
+                            }`}
                           >
                             {order.paymentStatus}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-4 px-6">
-                        <select
-                          value={order.status}
-                          onChange={(e) =>
-                            handleStatusChange(order.id, e.target.value)
-                          }
-                          className={`px-2 py-1 rounded-full text-xs font-medium border-0 cursor-pointer ${statusColors[order.status]
+                          </p>
+                        </td>
+                        <td
+                          className={`${TD} text-right font-semibold whitespace-nowrap text-gray-900 tabular-nums`}
+                        >
+                          {formatCurrency(order.total)}
+                        </td>
+                        <td className={TD}>
+                          <select
+                            aria-label={`Status of order ${order.orderNumber}`}
+                            value={order.status}
+                            onChange={(e) =>
+                              handleStatusChange(order.id, e.target.value)
+                            }
+                            className={`h-8 cursor-pointer rounded-full px-2 text-xs font-medium capitalize focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 ${
+                              ORDER_STATUS_COLORS[order.status]
                             }`}
-                        >
-                          <option value="pending">Pending</option>
-                          <option value="processing">Processing</option>
-                          <option value="shipped">Shipped</option>
-                          <option value="delivered">Delivered</option>
-                          <option value="cancelled">Cancelled</option>
-                        </select>
-                      </td>
-                      <td className="py-4 px-6">
-                        <button
-                          onClick={() => setSelectedOrder(order)}
-                          className="p-1 text-blue-600 hover:bg-blue-50 rounded"
-                          title="View order details"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {filteredOrders.length === 0 && (
-          <div className="p-12 text-center">
-            <Filter className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-            <p className="text-gray-600 text-lg">No orders match your filters</p>
-            <p className="text-gray-500 text-sm mt-2">
-              Try adjusting your search or filter criteria
-            </p>
+                          >
+                            {ORDER_STATUSES.map((status) => (
+                              <option
+                                key={status}
+                                value={status}
+                                className="bg-white text-gray-900"
+                              >
+                                {status}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className={`${TD} hidden text-right sm:table-cell`}>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOrder(order)}
+                            aria-label={`View order ${order.orderNumber}`}
+                            title="View details"
+                            className={ICON_BUTTON}
+                          >
+                            <Eye size={18} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
-
-        {selectedOrder && (
-          <div className="fixed inset-0 backdrop-blur-xs bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-              <div className="sticky top-0 bg-white border-b border-gray-200 p-4 flex justify-between items-center">
-                <h3 className="text-xl font-semibold text-gray-900">
-                  Order Details
-                </h3>
-                <button
-                  onClick={() => setSelectedOrder(null)}
-                  className="p-1 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              <div className="p-6 space-y-6">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <p className="text-sm text-gray-500">Order Number</p>
-                    <p className="font-semibold text-gray-900">
-                      {selectedOrder.orderNumber}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-500">Order Date & Time</p>
-                    <p className="font-semibold text-gray-900">
-                      {new Date(selectedOrder.date).toLocaleDateString("en-IN", {
-                        year: "numeric",
-                        month: "long",
-                        day: "numeric",
-                      })}
-                    </p>
-                    <p className="text-sm text-gray-600">
-                      {new Date(selectedOrder.date).toLocaleTimeString("en-IN", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        hour12: true,
-                      })}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="border-t border-gray-200 pt-4">
-                  <h4 className="font-semibold text-gray-900 mb-3">
-                    Customer Information
-                  </h4>
-                  <div className="space-y-2">
-                    <div>
-                      <p className="text-sm text-gray-500">Name</p>
-                      <p className="text-gray-900">
-                        {selectedOrder.customer.name}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-gray-500">Email</p>
-                      <p className="text-gray-900">
-                        {selectedOrder.customer.email}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-gray-500">Phone</p>
-                      <p className="text-gray-900">
-                        {selectedOrder.customer.phone}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="border-t border-gray-200 pt-4">
-                  <h4 className="font-semibold text-gray-900 mb-3">
-                    Shipping Address
-                  </h4>
-                  <div className="text-sm text-gray-900">
-                    <p className="font-medium">
-                      {selectedOrder.shippingAddress.fullName}
-                    </p>
-                    <p>{selectedOrder.shippingAddress.addressLine1}</p>
-                    {selectedOrder.shippingAddress.addressLine2 && (
-                      <p>{selectedOrder.shippingAddress.addressLine2}</p>
-                    )}
-                    <p>
-                      {selectedOrder.shippingAddress.city},{" "}
-                      {selectedOrder.shippingAddress.state}{" "}
-                      {selectedOrder.shippingAddress.zipCode}
-                    </p>
-                    <p>{selectedOrder.shippingAddress.country}</p>
-                    <p className="mt-1">
-                      Phone: {selectedOrder.shippingAddress.phone}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="border-t border-gray-200 pt-4">
-                  <h4 className="font-semibold text-gray-900 mb-3">
-                    Order Items
-                  </h4>
-                  <div className="space-y-3">
-                    {selectedOrder.orderItems.map((item, index) => (
-                      <div
-                        key={index}
-                        className="flex gap-3 p-3 bg-gray-50 rounded-lg"
-                      >
-                        <img
-                          src={item.image}
-                          alt={item.name}
-                          className="w-20 h-20 object-cover rounded"
-                        />
-                        <div className="flex-1">
-                          <h5 className="font-medium text-gray-900">
-                            {item.name}
-                          </h5>
-                          <div className="text-sm text-gray-600 mt-1 space-y-1">
-                            {item.size && <p>Size: {item.size}</p>}
-                            {item.color && <p>Color: {item.color}</p>}
-                            <p>Quantity: {item.quantity}</p>
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          {item.originalPrice && item.discount ? (
-                            <div>
-                              <p className="text-sm text-gray-500 line-through">
-                                ₹{item.originalPrice.toFixed(0)}
-                              </p>
-                              <p className="font-semibold text-gray-900">
-                                ₹{item.price.toFixed(0)}
-                              </p>
-                              <p className="text-xs text-green-600 font-medium">
-                                {item.discount}% OFF
-                              </p>
-                            </div>
-                          ) : (
-                            <p className="font-semibold text-gray-900">
-                              ₹{item.price.toFixed(0)}
-                            </p>
-                          )}
-                          <p className="text-sm text-gray-600 mt-1">
-                            Total: ₹{(item.price * item.quantity).toFixed(0)}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="border-t border-gray-200 pt-4">
-                  <h4 className="font-semibold text-gray-900 mb-3">
-                    Order Summary
-                  </h4>
-                  <div className="space-y-2">
-                    <div className="flex justify-between">
-                      <p className="text-sm text-gray-500">Subtotal</p>
-                      <p className="text-gray-900">
-                        ₹{selectedOrder.subtotal.toFixed(0)}
-                      </p>
-                    </div>
-                    {!!selectedOrder.discount && (
-                      <div className="flex justify-between">
-                        <p className="text-sm text-gray-500">
-                          Discount ({selectedOrder.promoCode})
-                        </p>
-                        <p className="text-gray-900">
-                          -₹{selectedOrder.discount.toFixed(0)}
-                        </p>
-                      </div>
-                    )}
-                    <div className="flex justify-between">
-                      <p className="text-sm text-gray-500">Shipping</p>
-                      <p className="text-gray-900">
-                        ₹{selectedOrder.shipping.toFixed(0)}
-                      </p>
-                    </div>
-                    <div className="flex justify-between">
-                      <p className="text-sm text-gray-500">Tax</p>
-                      <p className="text-gray-900">
-                        ₹{selectedOrder.tax.toFixed(0)}
-                      </p>
-                    </div>
-                    <div className="flex justify-between pt-2 border-t border-gray-200">
-                      <p className="font-semibold text-gray-900">Total Amount</p>
-                      <p className="font-semibold text-gray-900 text-lg">
-                        ₹{selectedOrder.total.toFixed(0)}
-                      </p>
-                    </div>
-                    <div className="flex justify-between pt-2 border-t border-gray-200">
-                      <p className="text-sm text-gray-500">Payment Method</p>
-                      <p className="text-gray-900 capitalize">
-                        {selectedOrder.paymentMethod}
-                      </p>
-                    </div>
-                    <div className="flex justify-between">
-                      <p className="text-sm text-gray-500">Payment Status</p>
-                      <p
-                        className={`capitalize ${selectedOrder.paymentStatus === "paid"
-                          ? "text-green-600 font-medium"
-                          : "text-yellow-600 font-medium"
-                          }`}
-                      >
-                        {selectedOrder.paymentStatus}
-                      </p>
-                    </div>
-                    <div className="flex justify-between">
-                      <p className="text-sm text-gray-500">Order Status</p>
-                      <span
-                        className={`px-2 py-1 rounded-full text-xs font-medium ${statusColors[selectedOrder.status]
-                          }`}
-                      >
-                        {selectedOrder.status}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="sticky bottom-0 bg-gray-50 border-t border-gray-200 p-4 flex justify-end">
-                <button
-                  onClick={() => setSelectedOrder(null)}
-                  className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          </div>
+        {isFiltered && filteredOrders.length > 0 && (
+          <p className="border-t border-gray-200 px-5 py-3 text-xs text-gray-600">
+            Showing {filteredOrders.length} of {plural(orders.length, "order")}
+          </p>
         )}
       </div>
     </>

@@ -2,9 +2,26 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Pencil, Trash2, Copy } from "lucide-react";
+import { Copy, Pencil, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
+import { formatCurrency } from "@/lib/currency";
 import CustomAlert from "../../components/CustomAlert";
+import {
+  Badge,
+  DELETE_ICON_BUTTON,
+  EmptyState,
+  ICON_BUTTON,
+  LoadError,
+  Loading,
+  PANEL,
+  PRIMARY_BUTTON,
+  ROW,
+  TABLE_HEAD,
+  TD,
+  TH,
+  formatDate,
+  type BadgeTone,
+} from "../../components/ui";
 import { useCustomAlert } from "../../hooks/useCustomAlert";
 
 interface PromoCode {
@@ -22,10 +39,23 @@ interface PromoCode {
   isActive: boolean;
 }
 
+const getStatus = (promo: PromoCode): [BadgeTone, string] => {
+  const now = new Date();
+  if (new Date(promo.endDate) < now) return ["red", "Expired"];
+  if (!promo.isActive) return ["gray", "Inactive"];
+  if (new Date(promo.startDate) > now) return ["yellow", "Upcoming"];
+  if (promo.usageLimit && promo.usedCount >= promo.usageLimit) {
+    return ["gray", "Used up"];
+  }
+  return ["green", "Active"];
+};
+
 export default function PromoCodesTable() {
   const [promoCodes, setPromoCodes] = useState<PromoCode[]>([]);
   const [loading, setLoading] = useState(true);
-  const { isOpen, config, showConfirm, closeAlert, handleConfirm } = useCustomAlert();
+  const [failed, setFailed] = useState(false);
+  const { isOpen, config, showConfirm, closeAlert, handleConfirm } =
+    useCustomAlert();
 
   useEffect(() => {
     fetchPromoCodes();
@@ -34,193 +64,186 @@ export default function PromoCodesTable() {
   const fetchPromoCodes = async () => {
     try {
       const response = await fetch("/api/admin/promo-codes");
-      if (response.ok) {
-        const data = await response.json();
-        setPromoCodes(data);
-      }
+      if (!response.ok) throw new Error(`Status ${response.status}`);
+      setPromoCodes(await response.json());
+      setFailed(false);
     } catch (error) {
-      toast.error("Failed to fetch promo codes");
+      console.error("Error fetching promo codes:", error);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = ({ _id, code }: PromoCode) => {
     showConfirm(
       {
-        title: "Delete Promo Code",
-        message: "Are you sure you want to delete this promo code? This action cannot be undone.",
+        title: "Delete this promo code?",
+        message: `${code} will stop working for customers. This can't be undone.`,
         confirmText: "Delete",
-        cancelText: "Cancel",
       },
       async () => {
         try {
-          const response = await fetch(`/api/admin/promo-codes/${id}`, {
+          const response = await fetch(`/api/admin/promo-codes/${_id}`, {
             method: "DELETE",
           });
 
           if (response.ok) {
-            toast.success("Promo code deleted successfully");
+            toast.success(`${code} deleted`);
             fetchPromoCodes();
           } else {
             toast.error("Failed to delete promo code");
           }
-        } catch (error) {
+        } catch {
           toast.error("Failed to delete promo code");
         }
       }
     );
   };
 
-  const copyCode = (code: string) => {
-    navigator.clipboard.writeText(code);
-    toast.success("Code copied to clipboard");
+  const copyCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      toast.success(`${code} copied`);
+    } catch {
+      toast.error("Could not copy the code");
+    }
   };
 
-  const isExpired = (endDate: string) => {
-    return new Date(endDate) < new Date();
-  };
-
-  const isUpcoming = (startDate: string) => {
-    return new Date(startDate) > new Date();
-  };
-
-  if (loading) {
-    return <div className="text-center py-8">Loading...</div>;
+  if (loading || failed || promoCodes.length === 0) {
+    return (
+      <div className={PANEL}>
+        {loading ? (
+          <Loading label="Loading promo codes" />
+        ) : failed ? (
+          <LoadError
+            message="Could not load promo codes."
+            onRetry={() => {
+              setLoading(true);
+              fetchPromoCodes();
+            }}
+          />
+        ) : (
+          <EmptyState
+            title="No promo codes yet"
+            hint="Create one to offer customers a discount at checkout."
+          >
+            <Link href="/admin/promo-codes/add" className={PRIMARY_BUTTON}>
+              Add promo code
+            </Link>
+          </EmptyState>
+        )}
+      </div>
+    );
   }
 
   return (
     <>
       <CustomAlert
+        {...config}
         isOpen={isOpen}
         onClose={closeAlert}
         onConfirm={handleConfirm}
-        title={config.title}
-        message={config.message}
-        type={config.type}
-        confirmText={config.confirmText}
-        cancelText={config.cancelText}
       />
-      <div className="bg-white rounded-lg shadow overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Code
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Discount
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Min Purchase
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Usage
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Valid Period
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Status
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {promoCodes.map((promo) => (
-                <tr key={promo._id}>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-blue-600">
-                        {promo.code}
-                      </span>
-                      <button
-                        onClick={() => copyCode(promo.code)}
-                        className="text-gray-400 hover:text-gray-600"
-                        title="Copy code"
+      <div className={`${PANEL} overflow-x-auto`}>
+        <table className="w-full">
+          <thead className={TABLE_HEAD}>
+            <tr>
+              <th className={TH}>Code</th>
+              <th className={TH}>Discount</th>
+              <th className={`${TH} hidden lg:table-cell`}>Minimum order</th>
+              <th className={`${TH} hidden sm:table-cell`}>Used</th>
+              <th className={`${TH} hidden md:table-cell`}>Valid</th>
+              <th className={TH}>Status</th>
+              <th className={TH}>
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {promoCodes.map((promo) => {
+              const [tone, status] = getStatus(promo);
+              return (
+                <tr key={promo._id} className={ROW}>
+                  <td className={TD}>
+                    <div className="flex items-center gap-1">
+                      <Link
+                        href={`/admin/promo-codes/edit/${promo._id}`}
+                        className="rounded font-mono font-semibold text-gray-900 hover:text-rose-700 hover:underline focus-visible:outline-2 focus-visible:outline-rose-600"
                       >
-                        <Copy className="w-4 h-4" />
+                        {promo.code}
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => copyCode(promo.code)}
+                        aria-label={`Copy ${promo.code}`}
+                        title="Copy code"
+                        className={`${ICON_BUTTON} max-sm:hidden`}
+                      >
+                        <Copy size={16} />
                       </button>
                     </div>
                     {promo.description && (
-                      <div className="text-sm text-gray-500 mt-1">
+                      <p className="max-w-xs text-xs text-gray-500">
                         {promo.description}
-                      </div>
+                      </p>
                     )}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm text-gray-900">
+                  <td className={TD}>
+                    <span className="font-medium whitespace-nowrap text-gray-900">
                       {promo.discountType === "percentage"
                         ? `${promo.discountValue}%`
-                        : `₹${promo.discountValue}`}
-                    </div>
-                    {promo.maxDiscountAmount && (
-                      <div className="text-xs text-gray-500">
-                        Max: ₹{promo.maxDiscountAmount}
-                      </div>
-                    )}
+                        : formatCurrency(promo.discountValue)}
+                    </span>
+                    {promo.discountType === "percentage" &&
+                      !!promo.maxDiscountAmount && (
+                        <p className="text-xs text-gray-500">
+                          Up to {formatCurrency(promo.maxDiscountAmount)}
+                        </p>
+                      )}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    ₹{promo.minPurchaseAmount}
+                  <td className={`${TD} hidden lg:table-cell`}>
+                    {promo.minPurchaseAmount > 0
+                      ? formatCurrency(promo.minPurchaseAmount)
+                      : "None"}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                  <td className={`${TD} hidden tabular-nums sm:table-cell`}>
                     {promo.usedCount}
-                    {promo.usageLimit && ` / ${promo.usageLimit}`}
+                    {!!promo.usageLimit && ` of ${promo.usageLimit}`}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    <div>{new Date(promo.startDate).toLocaleDateString()}</div>
-                    <div className="text-gray-500">
-                      to {new Date(promo.endDate).toLocaleDateString()}
-                    </div>
+                  <td className={`${TD} hidden whitespace-nowrap md:table-cell`}>
+                    {formatDate(promo.startDate)}
+                    <p className="text-xs text-gray-500">
+                      to {formatDate(promo.endDate)}
+                    </p>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    {isExpired(promo.endDate) ? (
-                      <span className="px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">
-                        Expired
-                      </span>
-                    ) : isUpcoming(promo.startDate) ? (
-                      <span className="px-2 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800">
-                        Upcoming
-                      </span>
-                    ) : promo.isActive ? (
-                      <span className="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
-                        Active
-                      </span>
-                    ) : (
-                      <span className="px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">
-                        Inactive
-                      </span>
-                    )}
+                  <td className={TD}>
+                    <Badge tone={tone}>{status}</Badge>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                    <div className="flex gap-2">
-                      <Link
-                        href={`/admin/promo-codes/edit/${promo._id}`}
-                        className="text-blue-600 hover:text-blue-900"
-                      >
-                        <Pencil className="w-5 h-5" />
-                      </Link>
-                      <button
-                        onClick={() => handleDelete(promo._id)}
-                        className="text-red-600 hover:text-red-900"
-                      >
-                        <Trash2 className="w-5 h-5" />
-                      </button>
-                    </div>
+                  <td className={`${TD} text-right whitespace-nowrap`}>
+                    <Link
+                      href={`/admin/promo-codes/edit/${promo._id}`}
+                      aria-label={`Edit ${promo.code}`}
+                      title="Edit"
+                      className={`${ICON_BUTTON} max-sm:hidden`}
+                    >
+                      <Pencil size={18} />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(promo)}
+                      aria-label={`Delete ${promo.code}`}
+                      title="Delete"
+                      className={DELETE_ICON_BUTTON}
+                    >
+                      <Trash2 size={18} />
+                    </button>
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          {promoCodes.length === 0 && (
-            <div className="text-center py-8 text-gray-500">
-              No promo codes found. Create your first promo code!
-            </div>
-          )}
-        </div>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
     </>
   );

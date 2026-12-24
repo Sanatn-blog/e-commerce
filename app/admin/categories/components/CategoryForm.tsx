@@ -3,7 +3,20 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
+import { Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
+import {
+  CHECKBOX,
+  Field,
+  INPUT,
+  LoadError,
+  Loading,
+  PANEL,
+  PRIMARY_BUTTON,
+  SECONDARY_BUTTON,
+  TEXTAREA,
+} from "../../components/ui";
 
 interface CategoryFormProps {
   categoryId?: string;
@@ -22,6 +35,8 @@ interface Category {
 export default function CategoryForm({ categoryId }: CategoryFormProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [fetching, setFetching] = useState(!!categoryId);
+  const [failed, setFailed] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
   const [imagePreview, setImagePreview] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
@@ -66,21 +81,24 @@ export default function CategoryForm({ categoryId }: CategoryFormProps) {
     try {
       const response = await fetch(`/api/admin/categories/${categoryId}`);
       const data = await response.json();
-      if (data.success) {
-        const category = data.category;
-        setFormData({
-          name: category.name,
-          slug: category.slug,
-          description: category.description || "",
-          image: category.image || "",
-          parentCategory: category.parentCategory?._id || "",
-          isActive: category.isActive,
-          order: category.order,
-        });
-        setImagePreview(category.image || "");
-      }
+      if (!data.success) throw new Error(data.error);
+      const category = data.category;
+      setFormData({
+        name: category.name,
+        slug: category.slug,
+        description: category.description || "",
+        image: category.image || "",
+        parentCategory: category.parentCategory?._id || "",
+        isActive: category.isActive,
+        order: category.order,
+      });
+      setImagePreview(category.image || "");
+      setFailed(false);
     } catch (error) {
       console.error("Error fetching category:", error);
+      setFailed(true);
+    } finally {
+      setFetching(false);
     }
   };
 
@@ -130,7 +148,7 @@ export default function CategoryForm({ categoryId }: CategoryFormProps) {
       if (data.success) {
         setFormData((prev) => ({ ...prev, image: data.data.url }));
         setImagePreview(data.data.url);
-        toast.success("Image uploaded successfully!", { id: loadingToast });
+        toast.success("Image uploaded", { id: loadingToast });
       } else {
         toast.error(data.error || "Failed to upload image", {
           id: loadingToast,
@@ -167,12 +185,10 @@ export default function CategoryForm({ categoryId }: CategoryFormProps) {
       const data = await response.json();
       if (data.success) {
         toast.success(
-          categoryId
-            ? "Category updated successfully!"
-            : "Category created successfully!",
+          categoryId ? "Category updated" : "Category added",
           { id: loadingToast }
         );
-        setTimeout(() => router.push("/admin/categories"), 1000);
+        router.push("/admin/categories");
       } else {
         toast.error(data.error || "Failed to save category", {
           id: loadingToast,
@@ -186,51 +202,61 @@ export default function CategoryForm({ categoryId }: CategoryFormProps) {
     }
   };
 
+  if (fetching || failed) {
+    return (
+      <div className={PANEL}>
+        {fetching ? (
+          <Loading label="Loading category" />
+        ) : (
+          <LoadError
+            message="Could not load this category."
+            onRetry={() => {
+              setFetching(true);
+              fetchCategory();
+            }}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
-    <form onSubmit={handleSubmit} className="bg-white rounded-lg shadow p-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Category Name *
-          </label>
+    <form onSubmit={handleSubmit} className={`${PANEL} p-5`}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Name" required>
           <input
             type="text"
             name="name"
             value={formData.name}
             onChange={handleChange}
             required
-            placeholder="e.g., Men's Shoes"
-            className="text-gray-900 w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            placeholder="Men's Shoes"
+            className={INPUT}
           />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Slug *
-          </label>
+        </Field>
+        <Field label="Slug" required hint="Used in the category's web address.">
           <input
             type="text"
             name="slug"
             value={formData.slug}
             onChange={handleChange}
             required
-            placeholder="e.g., mens-shoes"
-            className="text-gray-900 w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            placeholder="mens-shoes"
+            className={INPUT}
           />
-        </div>
-
-        <div className="md:col-span-2">
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Parent Category (Optional)
-          </label>
+        </Field>
+        <Field
+          label="Parent category"
+          hint="Pick one to make this a subcategory."
+        >
           <select
             name="parentCategory"
             value={formData.parentCategory}
             onChange={handleChange}
             disabled={loadingCategories}
-            className="text-gray-900 w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            className={INPUT}
           >
-            <option value="">None (Main Category)</option>
+            <option value="">None (main category)</option>
             {categories
               .filter((cat) => cat._id !== categoryId)
               .map((cat) => (
@@ -239,123 +265,79 @@ export default function CategoryForm({ categoryId }: CategoryFormProps) {
                 </option>
               ))}
           </select>
-          <p className="text-xs text-gray-500 mt-1">
-            Select a parent category to create a subcategory. Leave empty to
-            create a main category.
-          </p>
-        </div>
-
-        <div className="md:col-span-2">
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Description
-          </label>
-          <textarea
-            name="description"
-            value={formData.description}
-            onChange={handleChange}
-            rows={4}
-            placeholder="Enter a brief description of this category..."
-            className="text-gray-900 w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Order
-          </label>
+        </Field>
+        <Field label="Display order" hint="Lower numbers come first.">
           <input
             type="number"
             name="order"
             value={formData.order}
             onChange={handleChange}
-            placeholder="0"
-            className="text-gray-900 w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className={INPUT}
           />
-        </div>
+        </Field>
+        <Field label="Description" className="sm:col-span-2">
+          <textarea
+            name="description"
+            value={formData.description}
+            onChange={handleChange}
+            rows={3}
+            className={TEXTAREA}
+          />
+        </Field>
 
         {!formData.parentCategory && (
-          <div className="md:col-span-2">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Category Image
-            </label>
+          <Field label="Image" className="sm:col-span-2">
+            {imagePreview && (
+              <Image
+                src={imagePreview}
+                alt="Category image"
+                width={160}
+                height={160}
+                className="mb-3 size-40 rounded-lg border border-gray-200 bg-gray-100 object-cover"
+                unoptimized
+              />
+            )}
             <input
               type="file"
               accept="image/*"
               onChange={handleImageUpload}
               disabled={imageUploading}
-              className="text-gray-900 w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="block w-full rounded-lg text-sm text-gray-600 file:mr-3 file:h-10 file:cursor-pointer file:rounded-lg file:border file:border-solid file:border-gray-300 file:bg-white file:px-4 file:text-sm file:font-medium file:text-gray-700 hover:file:bg-gray-50 focus-visible:outline-2 focus-visible:outline-rose-600 disabled:opacity-60"
             />
-            {imageUploading && (
-              <div className="mt-4 flex items-center space-x-2 text-blue-600">
-                <svg
-                  className="animate-spin h-5 w-5"
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <circle
-                    className="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                  ></circle>
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                  ></path>
-                </svg>
-                <span className="text-sm font-medium">Uploading image...</span>
-              </div>
-            )}
-            {imagePreview && !imageUploading && (
-              <div className="mt-4">
-                <Image
-                  src={imagePreview}
-                  alt="Preview"
-                  width={200}
-                  height={200}
-                  className="rounded object-cover"
-                />
-              </div>
-            )}
-          </div>
+          </Field>
         )}
 
-        <div className="md:col-span-2">
-          <label className="flex items-center">
-            <input
-              type="checkbox"
-              name="isActive"
-              checked={formData.isActive}
-              onChange={handleChange}
-              className="mr-2"
-            />
-            <span className="text-sm font-medium text-gray-700">
-              Active Category
-            </span>
-          </label>
-        </div>
+        <label className="flex min-h-10 items-center gap-2.5 text-sm font-medium text-gray-900 sm:col-span-2">
+          <input
+            type="checkbox"
+            name="isActive"
+            checked={formData.isActive}
+            onChange={handleChange}
+            className={CHECKBOX}
+          />
+          Active
+        </label>
       </div>
 
-      <div className="flex justify-end space-x-4 mt-6">
-        <button
-          type="button"
-          onClick={() => router.push("/admin/categories")}
-          className="px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-gray-700"
-        >
+      <div className="mt-5 flex justify-end gap-2 border-t border-gray-200 pt-5">
+        <Link href="/admin/categories" className={SECONDARY_BUTTON}>
           Cancel
-        </button>
+        </Link>
         <button
           type="submit"
-          disabled={
-            loading || imageUploading || !formData.name || !formData.slug
-          }
-          className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          disabled={loading || imageUploading}
+          className={PRIMARY_BUTTON}
         >
-          {loading ? "Saving..." : categoryId ? "Update" : "Create"}
+          {(loading || imageUploading) && (
+            <Loader2 size={16} className="animate-spin" />
+          )}
+          {imageUploading
+            ? "Uploading image"
+            : loading
+              ? "Saving"
+              : categoryId
+                ? "Save changes"
+                : "Add category"}
         </button>
       </div>
     </form>

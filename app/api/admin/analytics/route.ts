@@ -22,7 +22,7 @@ export async function GET() {
     const totalRevenue = orders.reduce((sum, order) => sum + order.total, 0);
 
     // Calculate revenue by status
-    const completedOrders = orders.filter((o) => o.status === "Delivered");
+    const completedOrders = orders.filter((o) => o.status === "delivered");
     const completedRevenue = completedOrders.reduce(
       (sum, order) => sum + order.total,
       0
@@ -30,8 +30,10 @@ export async function GET() {
 
     // Monthly revenue (last 12 months)
     const monthlyRevenue = Array.from({ length: 12 }, (_, i) => {
-      const date = new Date();
-      date.setMonth(date.getMonth() - i);
+      // Count back from the 1st. From the 31st, "one month ago" can be a date
+      // that doesn't exist, which rolls over into the wrong month
+      const now = new Date();
+      const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const month = date.toLocaleString("default", { month: "short" });
       const year = date.getFullYear();
 

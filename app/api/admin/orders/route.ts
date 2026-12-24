@@ -7,7 +7,7 @@ import { notifyOrderDelivered } from "@/lib/notificationHelper";
 import { OrderError } from "@/lib/orderError";
 import { returnStock, takeStock } from "@/lib/stock";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const session = await getSession();
     if (!session) {
@@ -17,7 +17,12 @@ export async function GET() {
     await connectDB();
 
     // Fetch all orders sorted by creation date (newest first)
-    const orders = await Order.find({}).sort({ createdAt: -1 }).lean();
+    // ?limit=6 returns only the latest six; without it, all of them
+    const limit = Number(req.nextUrl.searchParams.get("limit")) || 0;
+    const orders = await Order.find({})
+      .sort({ createdAt: -1 })
+      .limit(Math.max(0, Math.floor(limit)))
+      .lean();
 
     // Fetch customer details for each order
     const ordersWithCustomers = await Promise.all(
