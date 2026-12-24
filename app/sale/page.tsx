@@ -1,11 +1,14 @@
 import ProductListing from "../components/ProductListing";
 import { getStoreProducts } from "@/lib/getStoreProducts";
 import { discountOf } from "@/lib/storeProducts";
+import { requireActiveCategory } from "@/lib/shopLinks";
 
 // Refresh at most once a minute, so new stock and prices show without a deploy
 export const revalidate = 60;
 
 export default async function SalePage() {
+  await requireActiveCategory("/sale");
+
   // On sale means the price is lower than the original one
   const products = await getStoreProducts({
     $expr: { $gt: ["$originalPrice", "$price"] },

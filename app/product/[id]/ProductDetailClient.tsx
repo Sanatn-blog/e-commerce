@@ -30,7 +30,7 @@ import { useToast } from "@/app/context/ToastContext";
 import { useWishlist } from "@/app/context/WishlistContext";
 import { formatCurrency } from "@/lib/currency";
 import { FREE_SHIPPING_MIN } from "@/lib/pricing";
-import { categorySlugs } from "@/lib/productCategories";
+import type { ShopLink } from "@/lib/shopLinks";
 import type { StoreProduct } from "@/lib/storeProducts";
 
 interface Product {
@@ -49,6 +49,7 @@ interface Product {
 interface ProductDetailClientProps {
   product: Product;
   relatedProducts: StoreProduct[];
+  parentLink: ShopLink;
 }
 
 const LOW_STOCK = 10;
@@ -102,6 +103,7 @@ function OptionPicker({
 export default function ProductDetailClient({
   product,
   relatedProducts,
+  parentLink,
 }: ProductDetailClientProps) {
   const sizes = product.sizes ?? [];
   const colors = product.colors ?? [];
@@ -133,7 +135,6 @@ export default function ProductDetailClient({
     product.originalPrice && product.originalPrice > product.price
       ? Math.round((1 - product.price / product.originalPrice) * 100)
       : 0;
-  const category = categorySlugs(product.category)[0];
 
   const fetchReviews = useCallback(async () => {
     try {
@@ -228,10 +229,10 @@ export default function ProductDetailClient({
           <li className="flex items-center gap-1">
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
             <Link
-              href={`/${category}`}
-              className={`rounded capitalize hover:text-gray-900 ${FOCUS}`}
+              href={parentLink.href}
+              className={`rounded hover:text-gray-900 ${FOCUS}`}
             >
-              {category.replace(/-/g, " ")}
+              {parentLink.label}
             </Link>
           </li>
           <li className="flex min-w-0 items-center gap-1">

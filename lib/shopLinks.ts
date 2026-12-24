@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { notFound } from "next/navigation";
 import connectDB from "@/lib/mongodb";
 import { categorySlugs } from "@/lib/productCategories";
 import Category from "@/models/Category";
@@ -27,8 +29,8 @@ function withNewArrivals(links: ShopLink[]) {
 }
 
 // The shop links in the navbar and footer: the active main categories, with
-// the names and order set in the admin panel.
-export async function getShopLinks(): Promise<ShopLink[]> {
+// the names and order set in the admin panel. Read once per page render.
+export const getShopLinks = cache(async (): Promise<ShopLink[]> => {
   try {
     await connectDB();
     const categories: { name: string; slug: string }[] = await Category.find({
@@ -54,4 +56,10 @@ export async function getShopLinks(): Promise<ShopLink[]> {
     console.error("Failed to load the shop links:", error);
     return withNewArrivals(CATEGORY_LINKS);
   }
+});
+
+// Shows the "not found" page when the category of a store page is turned off
+export async function requireActiveCategory(href: string) {
+  const links = await getShopLinks();
+  if (!links.some((link) => link.href === href)) notFound();
 }

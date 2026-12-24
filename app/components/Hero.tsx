@@ -2,11 +2,12 @@ import Link from "next/link";
 import Image from "next/image";
 
 interface HeroProps {
+  hasSale: boolean;
   images?: string[];
 }
 
 // Shown when no carousel banners are active in the admin panel.
-export default function Hero({ images = [] }: HeroProps) {
+export default function Hero({ hasSale, images = [] }: HeroProps) {
   const [main, side] = images;
 
   return (
@@ -31,12 +32,14 @@ export default function Hero({ images = [] }: HeroProps) {
             >
               Shop all products
             </Link>
-            <Link
-              href="/sale"
-              className="inline-flex items-center justify-center min-h-12 px-8 rounded-lg border border-gray-300 bg-white text-gray-900 font-semibold hover:border-gray-900 transition-colors"
-            >
-              View sale
-            </Link>
+            {hasSale && (
+              <Link
+                href="/sale"
+                className="inline-flex items-center justify-center min-h-12 px-8 rounded-lg border border-gray-300 bg-white text-gray-900 font-semibold hover:border-gray-900 transition-colors"
+              >
+                View sale
+              </Link>
+            )}
           </div>
         </div>
 

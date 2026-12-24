@@ -62,6 +62,8 @@ export default function HomePageClient({
     }
   }, [loading, customer]);
 
+  const hasSale = categories.some(({ slug }) => slug === "sale");
+
   return (
     <>
       <AuthModal
@@ -72,6 +74,7 @@ export default function HomePageClient({
         <Carousel items={carousels} />
       ) : (
         <Hero
+          hasSale={hasSale}
           images={products
             .map((product) => product.images[0]?.url)
             .filter(Boolean)
@@ -83,7 +86,7 @@ export default function HomePageClient({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <CategoryGrid categories={categories} />
           <FeaturedProducts products={products} />
-          <PromoSection />
+          <PromoSection hasSale={hasSale} />
           <Newsletter />
         </div>
       </main>

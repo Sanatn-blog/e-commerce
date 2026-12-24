@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-const promos = [
+const PROMOS = [
   {
     title: "New arrivals",
     description: "See the styles we just added to the store.",
@@ -19,9 +19,11 @@ const promos = [
   },
 ];
 
-export default function PromoSection() {
+export default function PromoSection({ hasSale }: { hasSale: boolean }) {
+  const promos = PROMOS.filter(({ href }) => hasSale || href !== "/sale");
+
   return (
-    <section className="py-10 sm:py-14 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+    <section className="py-10 sm:py-14 grid md:auto-cols-fr md:grid-flow-col gap-4 sm:gap-6">
       {promos.map((promo) => (
         <div
           key={promo.href}
