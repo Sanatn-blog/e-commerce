@@ -30,6 +30,16 @@ function Skeleton({
   );
 }
 
+function TabBones({ count }: { count: number }) {
+  return (
+    <div className="flex gap-2 overflow-hidden border-b border-gray-200 p-2">
+      {range(count).map((i) => (
+        <Bone key={i} className="h-10 w-16 shrink-0 rounded-lg" />
+      ))}
+    </div>
+  );
+}
+
 function ToolbarBones({ filters = 0 }: { filters?: number }) {
   return (
     <div className={TOOLBAR}>
@@ -107,19 +117,22 @@ function TableBones({ columns }: { columns: SkeletonColumn[] }) {
   );
 }
 
-/** Goes inside a panel. Leave out `filters` when the table has no toolbar */
+/** Goes inside a panel */
 export function TableSkeleton({
   label,
+  tabs,
   filters,
   columns,
 }: {
   label: string;
-  filters?: number;
+  tabs: number;
+  filters: number;
   columns: SkeletonColumn[];
 }) {
   return (
     <Skeleton label={label}>
-      {filters !== undefined && <ToolbarBones filters={filters} />}
+      <TabBones count={tabs} />
+      <ToolbarBones filters={filters} />
       <TableBones columns={columns} />
     </Skeleton>
   );
@@ -129,14 +142,35 @@ export function OrdersSkeleton() {
   return (
     <TableSkeleton
       label="Loading orders"
+      tabs={6}
       filters={2}
       columns={[
         { cell: "lines" },
         { cell: "text", className: "hidden xl:table-cell" },
-        { cell: "text", className: "hidden lg:table-cell" },
+        { cell: "image", className: "hidden lg:table-cell" },
         { cell: "lines", className: "hidden sm:table-cell" },
         { cell: "text" },
         { cell: "badge" },
+        { cell: "action", className: "hidden sm:table-cell" },
+      ]}
+    />
+  );
+}
+
+export function CustomersSkeleton() {
+  return (
+    <TableSkeleton
+      label="Loading customers"
+      tabs={4}
+      filters={1}
+      columns={[
+        { cell: "avatar" },
+        { cell: "text", className: "hidden xl:table-cell" },
+        { cell: "text", className: "hidden sm:table-cell" },
+        { cell: "text" },
+        { cell: "badge", className: "hidden sm:table-cell" },
+        { cell: "text", className: "hidden lg:table-cell" },
+        { cell: "text", className: "hidden xl:table-cell" },
         { cell: "action", className: "hidden sm:table-cell" },
       ]}
     />
@@ -147,6 +181,7 @@ export function ProductsSkeleton() {
   return (
     <TableSkeleton
       label="Loading products"
+      tabs={3}
       filters={2}
       columns={[
         { cell: "image" },
@@ -159,44 +194,34 @@ export function ProductsSkeleton() {
   );
 }
 
-function StatBones({
-  count = 4,
-  details = true,
-  className = "grid-cols-2 xl:grid-cols-4",
-}: {
-  count?: number;
-  details?: boolean;
-  className?: string;
-}) {
+function StatBones() {
   return (
-    <div className={`grid gap-4 ${className}`}>
-      {range(count).map((i) => (
+    <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+      {range(4).map((i) => (
         <div key={i} className={`${PANEL} min-w-0 p-4 sm:p-5`}>
           <Bone className="h-4 w-24" />
           <Bone className="mt-3 h-6 w-20" />
-          {details && <Bone className="mt-3 h-3 w-32" />}
+          <Bone className="mt-3 h-3 w-32" />
         </div>
       ))}
     </div>
   );
 }
 
+/** Goes inside a panel */
 export function SubscribersSkeleton() {
   return (
-    <Skeleton label="Loading subscribers" className="space-y-4">
-      <StatBones count={3} details={false} className="grid-cols-3" />
-      <div className={PANEL}>
-        <ToolbarBones />
-        <TableBones
-          columns={[
-            { cell: "email" },
-            { cell: "text", className: "hidden sm:table-cell" },
-            { cell: "badge" },
-            { cell: "action" },
-          ]}
-        />
-      </div>
-    </Skeleton>
+    <TableSkeleton
+      label="Loading subscribers"
+      tabs={3}
+      filters={1}
+      columns={[
+        { cell: "email" },
+        { cell: "text", className: "hidden sm:table-cell" },
+        { cell: "badge" },
+        { cell: "action" },
+      ]}
+    />
   );
 }
 
@@ -256,11 +281,8 @@ export function MessagesSkeleton() {
       className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
     >
       <div className={PANEL}>
-        <div className="flex gap-2 border-b border-gray-200 p-2">
-          {range(4).map((i) => (
-            <Bone key={i} className="h-10 w-16 rounded-lg" />
-          ))}
-        </div>
+        <TabBones count={4} />
+        <ToolbarBones filters={0} />
         <div className="divide-y divide-gray-100">
           {range(6).map((i) => (
             <div key={i} className="space-y-3 px-4 py-4">
@@ -269,6 +291,7 @@ export function MessagesSkeleton() {
                 <Bone className="h-3 w-20" />
               </div>
               <Bone className="h-4 w-48" />
+              <Bone className="h-4 w-64" />
             </div>
           ))}
         </div>

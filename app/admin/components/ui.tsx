@@ -197,12 +197,54 @@ export function SearchInput({
   );
 }
 
+/** Filter buttons with counts, along the top of a panel */
+export function FilterTabs<T extends string>({
+  label,
+  tabs,
+  value,
+  onChange,
+}: {
+  label: string;
+  tabs: { value: T; label?: string; count: number }[];
+  value: string;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="flex gap-1 overflow-x-auto border-b border-gray-200 p-2"
+    >
+      {tabs.map((tab) => (
+        <button
+          key={tab.value}
+          type="button"
+          aria-pressed={value === tab.value}
+          onClick={() => onChange(tab.value)}
+          className={`h-10 shrink-0 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-rose-600 ${
+            value === tab.value
+              ? "bg-rose-50 text-rose-700"
+              : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+          }`}
+        >
+          <span className="inline-block first-letter:uppercase">
+            {tab.label ?? tab.value}
+          </span>{" "}
+          <span className="font-normal tabular-nums">{tab.count}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Switch({
   checked,
+  disabled,
   onChange,
   label,
 }: {
   checked: boolean;
+  disabled?: boolean;
   onChange: () => void;
   label: string;
 }) {
@@ -211,9 +253,10 @@ export function Switch({
       type="button"
       role="switch"
       aria-checked={checked}
+      disabled={disabled}
       aria-label={label}
       onClick={onChange}
-      className="group inline-flex min-h-10 items-center gap-2 rounded text-sm text-gray-700 focus-visible:outline-2 focus-visible:outline-rose-600"
+      className="group inline-flex min-h-10 items-center gap-2 rounded text-sm text-gray-700 focus-visible:outline-2 focus-visible:outline-rose-600 disabled:cursor-wait disabled:opacity-60"
     >
       <span
         className={`flex h-5 w-9 items-center rounded-full p-0.5 transition-colors ${

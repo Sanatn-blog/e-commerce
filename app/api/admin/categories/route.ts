@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import Category from "@/models/Category";
+import Product from "@/models/Product";
+import { categorySlugs } from "@/lib/productCategories";
 import { Types } from "mongoose";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
@@ -27,10 +29,16 @@ export async function GET() {
     if (unauthorized) return unauthorized;
 
     await connectDB();
-    const categories = (await Category.find()
-      .populate("parentCategory", "name")
-      .sort({ order: 1, name: 1 })
-      .lean()) as unknown as CategoryLean[];
+    const [categories, counts] = await Promise.all([
+      Category.find()
+        .populate("parentCategory", "name")
+        .sort({ order: 1, name: 1 })
+        .lean() as unknown as Promise<CategoryLean[]>,
+      Product.aggregate<{ _id: string; count: number }>([
+        { $group: { _id: "$category", count: { $sum: 1 } } },
+      ]),
+    ]);
+    const countBySlug = new Map(counts.map((c) => [c._id, c.count]));
 
     return NextResponse.json({
       success: true,
@@ -43,6 +51,10 @@ export async function GET() {
               name: cat.parentCategory.name,
             }
           : undefined,
+        products: categorySlugs(cat.slug).reduce(
+          (sum, slug) => sum + (countBySlug.get(slug) ?? 0),
+          0
+        ),
       })),
     });
   } catch (error) {

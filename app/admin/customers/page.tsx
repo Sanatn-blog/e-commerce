@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Eye } from "lucide-react";
-import { TableSkeleton } from "../components/skeletons";
+import { Eye, RefreshCw } from "lucide-react";
+import toast from "react-hot-toast";
+import { formatCurrency } from "@/lib/currency";
+import { CustomersSkeleton } from "../components/skeletons";
 import {
   EmptyState,
   FILTER_SELECT,
+  FilterTabs,
   ICON_BUTTON,
   LoadError,
   PANEL,
@@ -18,18 +21,38 @@ import {
   TH,
   TOOLBAR,
   formatDate,
-  formatDateTime,
   plural,
 } from "../components/ui";
 import CustomerDetails from "./CustomerDetails";
 import { CustomerAvatar, VerifiedBadge, type Customer } from "./CustomerParts";
+
+const TABS: {
+  value: string;
+  label: string;
+  includes: (customer: Customer) => boolean;
+}[] = [
+  { value: "all", label: "All", includes: () => true },
+  { value: "ordered", label: "Ordered", includes: (c) => c.orders > 0 },
+  { value: "no-orders", label: "No orders", includes: (c) => c.orders === 0 },
+  { value: "unverified", label: "Unverified", includes: (c) => !c.isVerified },
+];
+
+const time = (date?: string) => (date ? new Date(date).getTime() : 0);
+
+const SORTS: Record<string, (a: Customer, b: Customer) => number> = {
+  newest: (a, b) => time(b.createdAt) - time(a.createdAt),
+  spent: (a, b) => b.spent - a.spent,
+  orders: (a, b) => b.orders - a.orders,
+  login: (a, b) => time(b.lastLogin) - time(a.lastLogin),
+};
 
 export default function CustomersPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
+  const [tab, setTab] = useState("all");
+  const [sort, setSort] = useState("newest");
   const [selected, setSelected] = useState<Customer | null>(null);
 
   const fetchCustomers = async () => {
@@ -41,9 +64,15 @@ export default function CustomersPage() {
     } catch (error) {
       console.error("Error fetching customers:", error);
       setFailed(true);
+      toast.error("Could not load customers");
     } finally {
       setLoading(false);
     }
+  };
+
+  const refresh = async () => {
+    setLoading(true);
+    await fetchCustomers();
   };
 
   useEffect(() => {
@@ -51,13 +80,14 @@ export default function CustomersPage() {
   }, []);
 
   const query = search.trim().toLowerCase();
-  const visible = customers.filter(
-    (customer) =>
-      [customer.name, customer.phone, customer.email, customer._id].some(
-        (value) => value?.toLowerCase().includes(query)
-      ) &&
-      (status === "all" || customer.isVerified === (status === "verified"))
+  const matching = customers.filter((customer) =>
+    [customer.name, customer.phone, customer.email, customer._id].some(
+      (value) => value?.toLowerCase().includes(query)
+    )
   );
+  const visible = matching
+    .filter(TABS.find(({ value }) => value === tab)!.includes)
+    .sort(SORTS[sort]);
 
   return (
     <>
@@ -73,26 +103,12 @@ export default function CustomersPage() {
       )}
 
       <div className={PANEL}>
-        {loading ? (
-          <TableSkeleton
-            label="Loading customers"
-            filters={1}
-            columns={[
-              { cell: "avatar" },
-              { cell: "text", className: "hidden md:table-cell" },
-              { cell: "badge" },
-              { cell: "text", className: "hidden lg:table-cell" },
-              { cell: "text", className: "hidden xl:table-cell" },
-              { cell: "action", className: "hidden sm:table-cell" },
-            ]}
-          />
-        ) : failed ? (
+        {loading && customers.length === 0 ? (
+          <CustomersSkeleton />
+        ) : failed && customers.length === 0 ? (
           <LoadError
             message="Could not load customers."
-            onRetry={() => {
-              setLoading(true);
-              fetchCustomers();
-            }}
+            onRetry={refresh}
           />
         ) : customers.length === 0 ? (
           <EmptyState
@@ -101,6 +117,16 @@ export default function CustomersPage() {
           />
         ) : (
           <>
+            <FilterTabs
+              label="Filter customers"
+              value={tab}
+              onChange={setTab}
+              tabs={TABS.map(({ value, label, includes }) => ({
+                value,
+                label,
+                count: matching.filter(includes).length,
+              }))}
+            />
             <div className={TOOLBAR}>
               <SearchInput
                 value={search}
@@ -108,15 +134,26 @@ export default function CustomersPage() {
                 placeholder="Search name, phone, email or ID"
               />
               <select
-                aria-label="Verification"
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
+                aria-label="Sort by"
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
                 className={FILTER_SELECT}
               >
-                <option value="all">All customers</option>
-                <option value="verified">Verified</option>
-                <option value="unverified">Unverified</option>
+                <option value="newest">Newest first</option>
+                <option value="spent">Highest spending</option>
+                <option value="orders">Most orders</option>
+                <option value="login">Latest login</option>
               </select>
+              <button
+                type="button"
+                onClick={refresh}
+                disabled={loading}
+                aria-label="Refresh customers"
+                title="Refresh"
+                className={ICON_BUTTON}
+              >
+                <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
+              </button>
             </div>
 
             {visible.length === 0 ? (
@@ -125,7 +162,7 @@ export default function CustomersPage() {
                   type="button"
                   onClick={() => {
                     setSearch("");
-                    setStatus("all");
+                    setTab("all");
                   }}
                   className={SECONDARY_BUTTON}
                 >
@@ -138,8 +175,12 @@ export default function CustomersPage() {
                   <thead className={TABLE_HEAD}>
                     <tr>
                       <th className={TH}>Customer</th>
-                      <th className={`${TH} hidden md:table-cell`}>Phone</th>
-                      <th className={TH}>Status</th>
+                      <th className={`${TH} hidden xl:table-cell`}>Phone</th>
+                      <th className={`${TH} hidden text-right sm:table-cell`}>
+                        Orders
+                      </th>
+                      <th className={`${TH} text-right`}>Spent</th>
+                      <th className={`${TH} hidden sm:table-cell`}>Status</th>
                       <th className={`${TH} hidden lg:table-cell`}>Joined</th>
                       <th className={`${TH} hidden xl:table-cell`}>
                         Last login
@@ -170,11 +211,21 @@ export default function CustomersPage() {
                           </div>
                         </td>
                         <td
-                          className={`${TD} hidden whitespace-nowrap md:table-cell`}
+                          className={`${TD} hidden whitespace-nowrap xl:table-cell`}
                         >
                           {customer.phone || "Not added"}
                         </td>
-                        <td className={TD}>
+                        <td
+                          className={`${TD} hidden text-right tabular-nums sm:table-cell`}
+                        >
+                          {customer.orders.toLocaleString("en-IN")}
+                        </td>
+                        <td
+                          className={`${TD} text-right font-semibold whitespace-nowrap text-gray-900 tabular-nums`}
+                        >
+                          {formatCurrency(customer.spent)}
+                        </td>
+                        <td className={`${TD} hidden sm:table-cell`}>
                           <VerifiedBadge verified={customer.isVerified} />
                         </td>
                         <td
@@ -186,7 +237,7 @@ export default function CustomersPage() {
                           className={`${TD} hidden whitespace-nowrap xl:table-cell`}
                         >
                           {customer.lastLogin
-                            ? formatDateTime(customer.lastLogin)
+                            ? formatDate(customer.lastLogin)
                             : "Never"}
                         </td>
                         <td className={`${TD} hidden text-right sm:table-cell`}>

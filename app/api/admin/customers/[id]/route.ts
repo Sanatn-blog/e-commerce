@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import connectDB from "@/lib/mongodb";
-import Customer from "@/models/Customer";
+import Customer, { type IAddress } from "@/models/Customer";
 import Order from "@/models/Order";
-import Address from "@/models/Address";
 
 export async function GET(
   request: Request,
@@ -23,8 +22,8 @@ export async function GET(
 
     // Fetch customer details
     const customer = await Customer.findById(customerId)
-      .select("-otp -otpExpiry")
-      .lean();
+      .select("savedAddresses")
+      .lean<{ savedAddresses?: IAddress[] }>();
 
     if (!customer) {
       return NextResponse.json(
@@ -50,10 +49,10 @@ export async function GET(
       items: Array.isArray(order.items) ? order.items.length : 0,
     }));
 
-    // Fetch customer addresses
-    const addresses = await Address.find({ customerId: customerId })
-      .sort({ isDefault: -1, createdAt: -1 })
-      .lean();
+    // The addresses the customer saved in their account, default first
+    const addresses = (customer.savedAddresses ?? []).sort(
+      (a, b) => Number(b.isDefault) - Number(a.isDefault)
+    );
 
     // Calculate statistics
     const allOrders = await Order.find({ customerId: customerId }).lean();
@@ -68,7 +67,6 @@ export async function GET(
       keptOrders.length > 0 ? totalSpent / keptOrders.length : 0;
 
     return NextResponse.json({
-      customer,
       orders,
       addresses,
       stats: {

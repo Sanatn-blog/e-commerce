@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isValidObjectId } from "mongoose";
 import { getSession } from "@/lib/auth";
 import connectDB from "@/lib/mongodb";
 import Order, { ORDER_STATUSES, type IOrder } from "@/models/Order";
@@ -25,37 +26,39 @@ export async function GET(req: NextRequest) {
       .limit(Math.max(0, Math.floor(limit)))
       .lean();
 
-    // Fetch customer details for each order
-    const ordersWithCustomers = await Promise.all(
-      orders.map(async (order) => {
-        const customer = (await Customer.findOne({
-          customerId: order.customerId,
-        }).lean()) as { name?: string; email?: string } | null;
+    const customers = await Customer.find({
+      _id: { $in: orders.map((o) => o.customerId).filter(isValidObjectId) },
+    })
+      .select("name email")
+      .lean<{ _id: unknown; name?: string; email?: string }[]>();
+    const customersById = new Map(customers.map((c) => [String(c._id), c]));
 
-        return {
-          id: String(order._id),
-          orderNumber: order.orderNumber,
-          customer: {
-            name: customer?.name || order.shippingAddress.fullName,
-            email: customer?.email || "N/A",
-            phone: order.shippingAddress.phone,
-          },
-          date: order.createdAt,
-          items: order.items.length,
-          subtotal: order.subtotal,
-          discount: order.discount,
-          promoCode: order.promoCode,
-          shipping: order.shipping,
-          tax: order.tax,
-          total: order.total,
-          status: order.status,
-          paymentMethod: order.paymentMethod,
-          paymentStatus: order.paymentStatus,
-          shippingAddress: order.shippingAddress,
-          orderItems: order.items,
-        };
-      })
-    );
+    const ordersWithCustomers = orders.map((order) => {
+      const customer = customersById.get(order.customerId);
+
+      return {
+        id: String(order._id),
+        orderNumber: order.orderNumber,
+        customer: {
+          name: customer?.name || order.shippingAddress.fullName,
+          email: customer?.email || "N/A",
+          phone: order.shippingAddress.phone,
+        },
+        date: order.createdAt,
+        items: order.items.length,
+        subtotal: order.subtotal,
+        discount: order.discount,
+        promoCode: order.promoCode,
+        shipping: order.shipping,
+        tax: order.tax,
+        total: order.total,
+        status: order.status,
+        paymentMethod: order.paymentMethod,
+        paymentStatus: order.paymentStatus,
+        shippingAddress: order.shippingAddress,
+        orderItems: order.items,
+      };
+    });
 
     return NextResponse.json({ orders: ordersWithCustomers });
   } catch (error) {

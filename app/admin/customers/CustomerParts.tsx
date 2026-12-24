@@ -2,6 +2,9 @@ import Image from "next/image";
 import { User } from "lucide-react";
 import { Badge } from "../components/ui";
 
+export const LINK =
+  "rounded text-rose-700 hover:text-rose-800 hover:underline focus-visible:outline-2 focus-visible:outline-rose-600";
+
 export interface Customer {
   _id: string;
   phone?: string;
@@ -11,6 +14,9 @@ export interface Customer {
   isVerified: boolean;
   createdAt: string;
   lastLogin?: string;
+  orders: number;
+  /** Without cancelled orders */
+  spent: number;
 }
 
 export function CustomerAvatar({

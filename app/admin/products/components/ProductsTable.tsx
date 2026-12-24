@@ -3,18 +3,19 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Loader2, Pencil, Trash2 } from "lucide-react";
+import { ExternalLink, Loader2, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { formatCurrency } from "@/lib/currency";
 import { LOW_STOCK } from "@/lib/lowStock";
+import { categorySlugs } from "@/lib/productCategories";
 import { refreshAdminCounts } from "../../components/AdminSidebar";
 import CustomAlert from "../../components/CustomAlert";
 import { ProductsSkeleton } from "../../components/skeletons";
 import {
-  Badge,
   DELETE_ICON_BUTTON,
   EmptyState,
   FILTER_SELECT,
+  FilterTabs,
   ICON_BUTTON,
   LoadError,
   PANEL,
@@ -29,31 +30,70 @@ import {
   plural,
 } from "../../components/ui";
 import { useCustomAlert } from "../../hooks/useCustomAlert";
+import StockCell from "./StockCell";
 
 interface Product {
   _id: string;
   name: string;
   category: string;
   price: number;
+  originalPrice?: number;
+  discount?: number;
   stock: number;
   images: { public_id: string; url: string }[];
 }
 
-function StockBadge({ stock }: { stock: number }) {
-  if (stock <= 0) return <Badge tone="red">Out of stock</Badge>;
-  if (stock <= LOW_STOCK) return <Badge tone="yellow">{stock} left</Badge>;
-  return <Badge tone="green">{stock} in stock</Badge>;
-}
+const STOCK_TABS: {
+  value: string;
+  label: string;
+  includes: (product: Product) => boolean;
+}[] = [
+  { value: "all", label: "All", includes: () => true },
+  {
+    value: "low",
+    label: "Low or out of stock",
+    includes: (p) => p.stock <= LOW_STOCK,
+  },
+  { value: "out", label: "Out of stock", includes: (p) => p.stock <= 0 },
+];
+
+// The API sends the newest first
+const SORTS: Record<string, (a: Product, b: Product) => number> = {
+  newest: () => 0,
+  name: (a, b) => a.name.localeCompare(b.name),
+  stock: (a, b) => a.stock - b.stock,
+  "price-low": (a, b) => a.price - b.price,
+  "price-high": (a, b) => b.price - a.price,
+};
+
+/** One slug for a category that products are filed under with two */
+const mainSlug = (slug: string) => categorySlugs(slug)[0];
 
 export default function ProductsTable() {
-  const linkedStock = useSearchParams().get("stock") ?? "all";
+  const searchParams = useSearchParams();
+  // The dashboard links here with a stock level, the categories with a category
+  const linkedStock = searchParams.get("stock") ?? "all";
+  const linkedCategory = searchParams.get("category") ?? "all";
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("all");
+  const [category, setCategory] = useState(linkedCategory);
   const [stock, setStock] = useState(linkedStock);
+  const [sort, setSort] = useState("newest");
+  const [categoryNames, setCategoryNames] = useState<Map<string, string>>(
+    new Map()
+  );
+
+  // Follow a new link while this page is already open
+  const [appliedParams, setAppliedParams] = useState(searchParams);
+  if (appliedParams !== searchParams) {
+    setAppliedParams(searchParams);
+    setStock(linkedStock);
+    setCategory(linkedCategory);
+  }
+
   const { isOpen, config, showConfirm, closeAlert, handleConfirm } =
     useCustomAlert();
 
@@ -67,14 +107,62 @@ export default function ProductsTable() {
     } catch (error) {
       console.error("Error fetching products:", error);
       setFailed(true);
+      toast.error("Could not load products");
     } finally {
       setLoading(false);
     }
   };
 
+  // Without the names the list still works, with the slugs
+  const fetchCategoryNames = async () => {
+    try {
+      const response = await fetch("/api/admin/categories");
+      const data = await response.json();
+      if (!data.success) throw new Error(data.error);
+      setCategoryNames(
+        new Map(
+          data.categories.map((c: { slug: string; name: string }) => [
+            mainSlug(c.slug),
+            c.name,
+          ])
+        )
+      );
+    } catch (error) {
+      console.error("Error fetching categories:", error);
+    }
+  };
+
   useEffect(() => {
     fetchProducts();
+    fetchCategoryNames();
   }, []);
+
+  const refresh = () => {
+    setLoading(true);
+    fetchProducts();
+  };
+
+  const saveStock = async ({ _id, name }: Product, newStock: number) => {
+    try {
+      const response = await fetch(`/api/products/${_id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stock: newStock }),
+      });
+      const data = await response.json();
+      if (!data.success) throw new Error(data.error);
+      setProducts((prev) =>
+        prev.map((p) => (p._id === _id ? { ...p, stock: newStock } : p))
+      );
+      toast.success(`${name} now has ${newStock} in stock`);
+      refreshAdminCounts();
+      return true;
+    } catch (error) {
+      console.error("Error updating stock:", error);
+      toast.error("Could not update the stock. Please try again.");
+      return false;
+    }
+  };
 
   const deleteProduct = async ({ _id, name }: Product) => {
     setDeleting(_id);
@@ -105,17 +193,24 @@ export default function ProductsTable() {
       () => deleteProduct(product)
     );
 
-  const categories = [...new Set(products.map((p) => p.category))].sort();
-  const visible = products.filter(
-    (product) =>
-      product.name.toLowerCase().includes(search.trim().toLowerCase()) &&
-      (category === "all" || product.category === category) &&
-      (stock === "all" ||
-        (stock === "low" && product.stock <= LOW_STOCK) ||
-        (stock === "out" && product.stock <= 0))
-  );
+  const categoryName = (slug: string) =>
+    categoryNames.get(mainSlug(slug)) ?? slug.replaceAll("-", " ");
+  const categories = [
+    ...new Set(products.map((p) => mainSlug(p.category))),
+  ].sort((a, b) => categoryName(a).localeCompare(categoryName(b)));
 
-  if (loading || failed || products.length === 0) {
+  // The stock tabs count what the other filters leave
+  const query = search.trim().toLowerCase();
+  const matching = products.filter(
+    (product) =>
+      product.name.toLowerCase().includes(query) &&
+      (category === "all" || mainSlug(product.category) === mainSlug(category))
+  );
+  const stockTab =
+    STOCK_TABS.find(({ value }) => value === stock) ?? STOCK_TABS[0];
+  const visible = matching.filter(stockTab.includes).sort(SORTS[sort]);
+
+  if (products.length === 0) {
     return (
       <div className={PANEL}>
         {loading ? (
@@ -123,10 +218,7 @@ export default function ProductsTable() {
         ) : failed ? (
           <LoadError
             message="Could not load products."
-            onRetry={() => {
-              setLoading(true);
-              fetchProducts();
-            }}
+            onRetry={refresh}
           />
         ) : (
           <EmptyState
@@ -151,6 +243,16 @@ export default function ProductsTable() {
         onConfirm={handleConfirm}
       />
       <div className={PANEL}>
+        <FilterTabs
+          label="Filter by stock"
+          value={stockTab.value}
+          onChange={setStock}
+          tabs={STOCK_TABS.map(({ value, label, includes }) => ({
+            value,
+            label,
+            count: matching.filter(includes).length,
+          }))}
+        />
         <div className={TOOLBAR}>
           <SearchInput
             value={search}
@@ -159,27 +261,39 @@ export default function ProductsTable() {
           />
           <select
             aria-label="Category"
-            value={category}
+            value={category === "all" ? category : mainSlug(category)}
             onChange={(e) => setCategory(e.target.value)}
             className={FILTER_SELECT}
           >
             <option value="all">All categories</option>
-            {categories.map((name) => (
-              <option key={name} value={name}>
-                {name.charAt(0).toUpperCase() + name.slice(1)}
+            {categories.map((slug) => (
+              <option key={slug} value={slug} className="capitalize">
+                {categoryName(slug)}
               </option>
             ))}
           </select>
           <select
-            aria-label="Stock"
-            value={stock}
-            onChange={(e) => setStock(e.target.value)}
+            aria-label="Sort by"
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
             className={FILTER_SELECT}
           >
-            <option value="all">Any stock</option>
-            <option value="low">Low or out of stock</option>
-            <option value="out">Out of stock</option>
+            <option value="newest">Newest first</option>
+            <option value="name">Name</option>
+            <option value="stock">Lowest stock</option>
+            <option value="price-low">Lowest price</option>
+            <option value="price-high">Highest price</option>
           </select>
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={loading}
+            aria-label="Refresh products"
+            title="Refresh"
+            className={ICON_BUTTON}
+          >
+            <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
+          </button>
         </div>
 
         {visible.length === 0 ? (
@@ -244,17 +358,36 @@ export default function ProductsTable() {
                       </div>
                     </td>
                     <td className={`${TD} hidden capitalize md:table-cell`}>
-                      {product.category}
+                      {categoryName(product.category)}
                     </td>
                     <td
                       className={`${TD} hidden text-right font-medium text-gray-900 tabular-nums sm:table-cell`}
                     >
                       {formatCurrency(product.price)}
+                      {!!product.originalPrice && !!product.discount && (
+                        <p className="text-xs font-normal whitespace-nowrap text-gray-500">
+                          <s>{formatCurrency(product.originalPrice)}</s>{" "}
+                          {product.discount}% off
+                        </p>
+                      )}
                     </td>
                     <td className={TD}>
-                      <StockBadge stock={product.stock} />
+                      <StockCell
+                        name={product.name}
+                        stock={product.stock}
+                        onSave={(newStock) => saveStock(product, newStock)}
+                      />
                     </td>
                     <td className={`${TD} text-right whitespace-nowrap`}>
+                      <a
+                        href={`/product/${product._id}`}
+                        target="_blank"
+                        aria-label={`View ${product.name} in store`}
+                        title="View in store"
+                        className={`${ICON_BUTTON} max-lg:hidden`}
+                      >
+                        <ExternalLink size={18} />
+                      </a>
                       <Link
                         href={`/admin/products/edit/${product._id}`}
                         aria-label={`Edit ${product.name}`}

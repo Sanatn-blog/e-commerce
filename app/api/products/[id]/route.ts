@@ -137,6 +137,44 @@ export async function PUT(
   }
 }
 
+// Changes only the stock, from the products list
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const unauthorized = await requireAdmin();
+    if (unauthorized) return unauthorized;
+
+    const { stock } = await request.json();
+    if (!Number.isSafeInteger(stock) || stock < 0) {
+      return NextResponse.json(
+        { success: false, error: "Stock must be a whole number, 0 or more" },
+        { status: 400 }
+      );
+    }
+
+    await connectDB();
+    const { id } = await params;
+    const product = await Product.findByIdAndUpdate(id, { $set: { stock } });
+
+    if (!product) {
+      return NextResponse.json(
+        { success: false, error: "Product not found" },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Error updating stock:", error);
+    return NextResponse.json(
+      { success: false, error: "Failed to update stock" },
+      { status: 500 }
+    );
+  }
+}
+
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }

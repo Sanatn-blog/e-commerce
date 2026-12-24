@@ -1,8 +1,17 @@
 import type { ReactNode } from "react";
+import { Copy } from "lucide-react";
+import toast, { Toaster } from "react-hot-toast";
 import { formatCurrency } from "@/lib/currency";
 import Modal from "../../components/Modal";
-import { Badge, OrderStatusBadge, formatDateTime } from "../../components/ui";
+import { Badge, SECONDARY_BUTTON, formatDateTime } from "../../components/ui";
 import type { Order } from "./OrdersTable";
+import StatusSelect from "./StatusSelect";
+
+// An open window covers the page, so its messages need their own toaster
+export const DETAILS_TOASTER = "order-details";
+
+const LINK =
+  "rounded text-rose-700 hover:text-rose-800 hover:underline focus-visible:outline-2 focus-visible:outline-rose-600";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -24,15 +33,40 @@ function Line({ label, value }: { label: string; value: string }) {
 
 export default function OrderDetails({
   order,
+  saving,
+  onStatusChange,
   onClose,
 }: {
   order: Order;
+  saving: boolean;
+  onStatusChange: (order: Order, status: string) => void;
   onClose: () => void;
 }) {
   const address = order.shippingAddress;
 
+  const copyAddress = async () => {
+    const lines = [
+      address.fullName,
+      address.addressLine1,
+      address.addressLine2,
+      address.landmark && `Landmark: ${address.landmark}`,
+      `${address.city}, ${address.state} ${address.zipCode}`,
+      address.country,
+      `Phone: ${address.phone}`,
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.filter(Boolean).join("\n"));
+      toast.success("Address copied", { toasterId: DETAILS_TOASTER });
+    } catch {
+      toast.error("Could not copy the address", {
+        toasterId: DETAILS_TOASTER,
+      });
+    }
+  };
+
   return (
     <Modal title="Order details" onClose={onClose}>
+      <Toaster toasterId={DETAILS_TOASTER} position="top-right" />
       <div className="space-y-5 text-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
@@ -41,15 +75,30 @@ export default function OrderDetails({
             </p>
             <p className="mt-0.5 text-gray-600">{formatDateTime(order.date)}</p>
           </div>
-          <OrderStatusBadge status={order.status} />
+          <StatusSelect
+            order={order}
+            saving={saving}
+            onChange={onStatusChange}
+          />
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2">
           <Section title="Customer">
             <div className="space-y-0.5 break-words text-gray-700">
               <p className="font-medium text-gray-900">{order.customer.name}</p>
-              <p>{order.customer.phone}</p>
-              <p>{order.customer.email}</p>
+              <p>
+                <a href={`tel:${order.customer.phone}`} className={LINK}>
+                  {order.customer.phone}
+                </a>
+              </p>
+              {/* The API sends "N/A" for customers without an email */}
+              {order.customer.email !== "N/A" && (
+                <p>
+                  <a href={`mailto:${order.customer.email}`} className={LINK}>
+                    {order.customer.email}
+                  </a>
+                </p>
+              )}
             </div>
           </Section>
           <Section title="Ship to">
@@ -64,6 +113,14 @@ export default function OrderDetails({
               <p>{address.country}</p>
               <p>{address.phone}</p>
             </address>
+            <button
+              type="button"
+              onClick={copyAddress}
+              className={`${SECONDARY_BUTTON} mt-3`}
+            >
+              <Copy size={16} />
+              Copy address
+            </button>
           </Section>
         </div>
 
