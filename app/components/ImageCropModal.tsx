@@ -1,9 +1,15 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState } from "react";
 import Cropper from "react-easy-crop";
-import { X, Check } from "lucide-react";
-import type { Area, Point } from "react-easy-crop";
+import type { Area } from "react-easy-crop";
+import Dialog from "./Dialog";
+import {
+  ERROR_BOX,
+  LABEL,
+  PRIMARY_BUTTON,
+  SECONDARY_BUTTON,
+} from "./formStyles";
 
 interface ImageCropModalProps {
   image: string;
@@ -16,95 +22,74 @@ export default function ImageCropModal({
   onCropComplete,
   onClose,
 }: ImageCropModalProps) {
-  const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
+  const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
-  const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
+  const [croppedArea, setCroppedArea] = useState<Area | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  const onCropChange = (crop: Point) => {
-    setCrop(crop);
-  };
-
-  const onZoomChange = (zoom: number) => {
-    setZoom(zoom);
-  };
-
-  const onCropCompleteHandler = useCallback(
-    (croppedArea: Area, croppedAreaPixels: Area) => {
-      setCroppedAreaPixels(croppedAreaPixels);
-    },
-    []
-  );
-
-  const createCroppedImage = async () => {
-    if (!croppedAreaPixels) return;
-
+  const handleSave = async () => {
+    if (!croppedArea) return;
     try {
-      const croppedImage = await getCroppedImg(image, croppedAreaPixels);
-      onCropComplete(croppedImage);
-    } catch (e) {
-      console.error(e);
+      onCropComplete(await getCroppedImg(image, croppedArea));
+    } catch (err) {
+      console.error("Failed to crop the photo:", err);
+      setFailed(true);
     }
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg max-w-2xl w-full">
-        <div className="flex justify-between items-center p-4 border-b">
-          <h3 className="text-lg font-semibold">Crop Profile Image</h3>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600"
-          >
-            <X size={24} />
-          </button>
-        </div>
-
-        <div className="relative h-96 bg-gray-100">
-          <Cropper
-            image={image}
-            crop={crop}
-            zoom={zoom}
-            aspect={1}
-            cropShape="round"
-            showGrid={false}
-            onCropChange={onCropChange}
-            onZoomChange={onZoomChange}
-            onCropComplete={onCropCompleteHandler}
-          />
-        </div>
-
-        <div className="p-4">
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Zoom
-          </label>
-          <input
-            type="range"
-            min={1}
-            max={3}
-            step={0.1}
-            value={zoom}
-            onChange={(e) => setZoom(Number(e.target.value))}
-            className="w-full"
-          />
-        </div>
-
-        <div className="flex justify-end gap-3 p-4 border-t">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition"
-          >
+    <Dialog labelledBy="crop-heading" onClose={onClose}>
+      <h2 id="crop-heading" className="p-6 text-xl font-bold tracking-tight">
+        Position your photo
+      </h2>
+      <div className="relative h-72 bg-gray-100 sm:h-80">
+        <Cropper
+          image={image}
+          crop={crop}
+          zoom={zoom}
+          aspect={1}
+          cropShape="round"
+          showGrid={false}
+          onCropChange={setCrop}
+          onZoomChange={setZoom}
+          onCropComplete={(_, areaPixels) => setCroppedArea(areaPixels)}
+          mediaProps={{ onError: () => setFailed(true) }}
+        />
+      </div>
+      <div className="p-6">
+        <label htmlFor="photo-zoom" className={LABEL}>
+          Zoom
+        </label>
+        <input
+          id="photo-zoom"
+          type="range"
+          min={1}
+          max={3}
+          step={0.1}
+          value={zoom}
+          onChange={(e) => setZoom(Number(e.target.value))}
+          className="w-full accent-rose-600"
+        />
+        {failed && (
+          <p role="alert" className={`mt-4 ${ERROR_BOX}`}>
+            We couldn&apos;t open this photo. Try a JPG or PNG.
+          </p>
+        )}
+        <div className="mt-6 grid grid-cols-2 gap-3">
+          <button type="button" onClick={onClose} className={SECONDARY_BUTTON}>
             Cancel
           </button>
           <button
-            onClick={createCroppedImage}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center gap-2"
+            type="button"
+            onClick={handleSave}
+            disabled={!croppedArea || failed}
+            className={PRIMARY_BUTTON}
           >
-            <Check size={18} />
-            Apply
+            Save photo
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }
 

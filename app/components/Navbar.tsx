@@ -16,16 +16,7 @@ import AuthButton from "./AuthButton";
 import SearchBar from "./SearchBar";
 import { useWishlist } from "../context/WishlistContext";
 import { useCart } from "../context/CartContext";
-
-const NAV_LINKS = [
-  { href: "/men", label: "Men" },
-  { href: "/women", label: "Women" },
-  { href: "/kids", label: "Kids" },
-  { href: "/shoes", label: "Shoes" },
-  { href: "/accessories", label: "Accessories" },
-  { href: "/new-arrivals", label: "New Arrivals" },
-  { href: "/sale", label: "Sale" },
-];
+import type { ShopLink } from "@/lib/shopLinks";
 
 const ICON_BUTTON =
   "relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-gray-700 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-rose-600";
@@ -69,7 +60,7 @@ function CountLink({
   );
 }
 
-export default function Navbar() {
+export default function Navbar({ shopLinks }: { shopLinks: ShopLink[] }) {
   const { wishlistCount } = useWishlist();
   const { cartCount } = useCart();
   const pathname = usePathname();
@@ -99,7 +90,7 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-50 border-b border-gray-200 bg-white">
+      <header className="sticky top-0 z-50 border-b border-gray-200 bg-white print:hidden">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex h-15 items-center sm:h-16 lg:h-18 lg:gap-6 xl:gap-10">
             <button
@@ -118,7 +109,7 @@ export default function Navbar() {
               aria-label="Main"
               className="hidden h-full items-stretch gap-5 lg:flex xl:gap-7"
             >
-              {NAV_LINKS.map(({ href, label }) => {
+              {shopLinks.map(({ href, label }) => {
                 const active = isActive(href);
                 const isSale = href === "/sale";
                 return (
@@ -215,7 +206,7 @@ export default function Navbar() {
             aria-label="Mobile"
             className="flex-1 overflow-y-auto overscroll-contain px-2 py-3"
           >
-            {NAV_LINKS.map(({ href, label }) => {
+            {shopLinks.map(({ href, label }) => {
               const active = isActive(href);
               return (
                 <Link

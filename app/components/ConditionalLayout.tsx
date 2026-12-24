@@ -3,10 +3,13 @@
 import { usePathname } from "next/navigation";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
+import type { ShopLink } from "@/lib/shopLinks";
 
 export default function ConditionalLayout({
+  shopLinks,
   children,
 }: {
+  shopLinks: ShopLink[];
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -19,9 +22,9 @@ export default function ConditionalLayout({
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
-      <Navbar />
+      <Navbar shopLinks={shopLinks} />
       {children}
-      <Footer />
+      <Footer shopLinks={shopLinks} />
     </div>
   );
 }

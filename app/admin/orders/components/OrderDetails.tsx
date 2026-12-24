@@ -57,6 +57,7 @@ export default function OrderDetails({
               <p className="font-medium text-gray-900">{address.fullName}</p>
               <p>{address.addressLine1}</p>
               {address.addressLine2 && <p>{address.addressLine2}</p>}
+              {address.landmark && <p>Landmark: {address.landmark}</p>}
               <p>
                 {address.city}, {address.state} {address.zipCode}
               </p>

@@ -2,9 +2,22 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useCart } from "../context/CartContext";
-import { CreditCard, Lock, CheckCircle, ArrowLeft, Wallet } from "lucide-react";
 import Link from "next/link";
+import {
+  ArrowLeft,
+  Banknote,
+  CircleCheck,
+  CreditCard,
+  Lock,
+} from "lucide-react";
+import {
+  ERROR_BOX,
+  PRIMARY_BUTTON,
+  TEXT_ACTION,
+} from "../components/formStyles";
+import OrderItems from "../components/OrderItems";
+import { useCart } from "../context/CartContext";
+import { formatCurrencyWithDecimals } from "@/lib/currency";
 
 declare global {
   interface Window {
@@ -23,6 +36,21 @@ interface CheckoutDetails {
   zipCode: string;
   landmark?: string;
 }
+
+const PAYMENT_METHODS = [
+  {
+    value: "razorpay",
+    icon: CreditCard,
+    label: "Pay online",
+    description: "Card, UPI, net banking or wallet, through Razorpay",
+  },
+  {
+    value: "cod",
+    icon: Banknote,
+    label: "Cash on delivery",
+    description: "Pay when your order arrives",
+  },
+] as const;
 
 export default function PaymentPage() {
   const router = useRouter();
@@ -107,7 +135,7 @@ export default function PaymentPage() {
 
   const handleRazorpayPayment = async () => {
     if (!razorpayLoaded) {
-      setError("Payment gateway is loading. Please wait...");
+      setError("Online payment is still loading. Please try again in a moment.");
       return;
     }
 
@@ -126,7 +154,7 @@ export default function PaymentPage() {
         key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
         amount: amount,
         currency: currency,
-        name: "Your Store Name",
+        name: "FashionStore",
         description: "Order Payment",
         order_id: orderId,
         prefill: {
@@ -135,7 +163,7 @@ export default function PaymentPage() {
           contact: checkoutDetails?.phone || "",
         },
         theme: {
-          color: "#2563eb",
+          color: "#e11d48",
         },
         handler: async function (response: any) {
           try {
@@ -223,217 +251,189 @@ export default function PaymentPage() {
 
   if (loading) {
     return (
-      <main className="grow flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading...</p>
-        </div>
+      <main className="mx-auto w-full max-w-7xl grow px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+        <p role="status" className="text-gray-600">
+          Loading payment...
+        </p>
       </main>
     );
   }
 
+  const total = formatCurrencyWithDecimals(parseFloat(orderTotal));
+
   if (orderPlaced) {
     return (
-      <main className="grow flex items-center justify-center py-12">
-        <div className="max-w-md w-full mx-4">
-          <div className="bg-white rounded-lg shadow-lg p-8 text-center">
-            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <CheckCircle size={32} className="text-green-600" />
-            </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">
-              Order Placed Successfully!
-            </h2>
-            <p className="text-gray-600 mb-6">
-              Thank you for your purchase. You will receive a confirmation email
-              shortly.
-            </p>
-            <div className="bg-gray-50 rounded-lg p-4 mb-6">
-              <p className="text-sm text-gray-600 mb-1">Order Total</p>
-              <p className="text-3xl font-bold text-gray-900">₹{orderTotal}</p>
-            </div>
-            <Link
-              href="/account?section=orders"
-              className="inline-block w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 font-medium"
-            >
-              View Orders
-            </Link>
-          </div>
+      <main className="flex grow items-start justify-center px-4 py-10 sm:py-16">
+        <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 text-center sm:p-8">
+          <CircleCheck
+            className="mx-auto h-12 w-12 text-green-600"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+          <h1
+            role="status"
+            className="mt-4 text-2xl font-bold tracking-tight text-gray-900"
+          >
+            Your order is placed
+          </h1>
+          <p className="mt-2 text-gray-600">
+            Thank you for shopping with us. You can follow it under your orders.
+          </p>
+          <p className="mt-6 flex justify-between gap-4 border-t border-gray-200 pt-6 font-bold text-gray-900 tabular-nums">
+            <span>Total</span>
+            <span>{total}</span>
+          </p>
+          <Link
+            href="/account?section=orders"
+            className={`mt-6 ${PRIMARY_BUTTON}`}
+          >
+            View your orders
+          </Link>
         </div>
       </main>
     );
   }
 
   return (
-    <main className="grow py-12">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <Link
-          href="/checkout"
-          className="inline-flex items-center text-blue-600 hover:text-blue-700 mb-6"
-        >
-          <ArrowLeft size={20} className="mr-2" />
-          Back to Checkout
-        </Link>
+    <main className="mx-auto w-full max-w-7xl grow px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+      <Link
+        href="/checkout"
+        className={`inline-flex items-center gap-2 py-1 text-sm ${TEXT_ACTION}`}
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Back to checkout
+      </Link>
+      <h1 className="mt-2 text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">
+        Payment
+      </h1>
 
-        <h1 className="text-3xl font-bold text-gray-900 mb-8">Payment</h1>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Payment Form */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Payment Method Selection */}
-            <div className="bg-white rounded-lg shadow-sm p-6">
-              <h2 className="text-xl font-semibold text-gray-900 mb-6">
-                Payment Method
-              </h2>
-
-              <div className="space-y-4">
-                <label className="flex items-center p-4 border-2 border-gray-200 rounded-lg cursor-pointer hover:border-blue-500 transition-colors">
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value="razorpay"
-                    checked={paymentMethod === "razorpay"}
-                    onChange={(e) =>
-                      setPaymentMethod(e.target.value as "razorpay" | "cod")
-                    }
-                    className="w-4 h-4 text-blue-600"
-                  />
-                  <CreditCard size={24} className="ml-3 text-gray-600" />
-                  <span className="ml-3 text-gray-900 font-medium">
-                    Pay Online (Razorpay)
-                  </span>
-                  <span className="ml-auto text-xs text-gray-500">
-                    Cards, UPI, Wallets
-                  </span>
-                </label>
-
-                <label className="flex items-center p-4 border-2 border-gray-200 rounded-lg cursor-pointer hover:border-blue-500 transition-colors">
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value="cod"
-                    checked={paymentMethod === "cod"}
-                    onChange={(e) =>
-                      setPaymentMethod(e.target.value as "razorpay" | "cod")
-                    }
-                    className="w-4 h-4 text-blue-600"
-                  />
-                  <Wallet size={24} className="ml-3 text-gray-600" />
-                  <span className="ml-3 text-gray-900 font-medium">
-                    Cash on Delivery
-                  </span>
-                </label>
-              </div>
-            </div>
-
-            {/* Razorpay Info */}
-            {paymentMethod === "razorpay" && (
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                <p className="text-blue-800 mb-2">
-                  <strong>Secure Online Payment:</strong> You will be redirected
-                  to Razorpay's secure payment gateway.
-                </p>
-                <p className="text-sm text-blue-700">
-                  Accepted payment methods: Credit/Debit Cards, UPI, Net
-                  Banking, Wallets
-                </p>
-              </div>
-            )}
-
-            {/* COD Info */}
-            {paymentMethod === "cod" && (
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                <p className="text-blue-800">
-                  <strong>Cash on Delivery:</strong> Pay when you receive your
-                  order. Please keep exact change ready.
-                </p>
-              </div>
-            )}
-
-            {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
-                {error}
-              </div>
-            )}
-          </div>
-
-          {/* Order Summary */}
-          <div className="lg:col-span-1">
-            <div className="bg-white rounded-lg shadow-sm p-6 sticky top-24">
-              <h2 className="text-xl font-semibold text-gray-900 mb-6">
-                Order Summary
-              </h2>
-
-              {checkoutDetails && (
-                <div className="mb-6 pb-6 border-b">
-                  <h3 className="font-medium text-gray-900 mb-2">
-                    Shipping To:
-                  </h3>
-                  <p className="text-sm text-gray-600">
-                    {checkoutDetails.name}
-                  </p>
-                  <p className="text-sm text-gray-600">
-                    {checkoutDetails.address}
-                  </p>
-                  {checkoutDetails.address2 && (
-                    <p className="text-sm text-gray-600">
-                      {checkoutDetails.address2}
-                    </p>
-                  )}
-                  {checkoutDetails.landmark && (
-                    <p className="text-sm text-gray-500 italic">
-                      Near: {checkoutDetails.landmark}
-                    </p>
-                  )}
-                  <p className="text-sm text-gray-600">
-                    {checkoutDetails.city}, {checkoutDetails.state} -{" "}
-                    {checkoutDetails.zipCode}
-                  </p>
-                  <p className="text-sm text-gray-600">India</p>
-                  <p className="text-sm text-gray-600 mt-2">
-                    <strong>Phone:</strong> +91 {checkoutDetails.phone}
-                  </p>
-                  <p className="text-sm text-gray-600">
-                    <strong>Email:</strong> {checkoutDetails.email}
-                  </p>
-                </div>
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-8">
+        <div className="space-y-6">
+          <fieldset
+            disabled={processing}
+            className="rounded-xl border border-gray-200 bg-white p-4 sm:p-6"
+          >
+            <legend className="float-left mb-4 w-full text-lg font-semibold text-gray-900">
+              How would you like to pay?
+            </legend>
+            <div className="clear-both space-y-3">
+              {PAYMENT_METHODS.map(
+                ({ value, icon: Icon, label, description }) => (
+                  <label
+                    key={value}
+                    className="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-300 p-4 transition-colors hover:border-gray-900 has-checked:border-gray-900 has-checked:ring-1 has-checked:ring-gray-900"
+                  >
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value={value}
+                      checked={paymentMethod === value}
+                      onChange={() => {
+                        setPaymentMethod(value);
+                        setError("");
+                      }}
+                      className="h-4 w-4 shrink-0 accent-gray-900"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium text-gray-900">
+                        {label}
+                      </span>
+                      <span className="block text-sm text-gray-600">
+                        {description}
+                      </span>
+                    </span>
+                    <Icon
+                      className="h-6 w-6 shrink-0 text-gray-500"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
+                  </label>
+                )
               )}
-
-              <div className="space-y-3 mb-6">
-                {cart.map((item, index) => (
-                  <div key={index} className="flex justify-between text-sm">
-                    <span className="text-gray-600">
-                      {item.name} x {item.quantity}
-                    </span>
-                    <span className="text-gray-900 font-medium">
-                      ₹{(item.price * item.quantity).toFixed(0)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="border-t pt-4 mb-6">
-                <div className="flex justify-between text-lg font-bold text-gray-900">
-                  <span>Total</span>
-                  <span>₹{orderTotal}</span>
-                </div>
-              </div>
-
-              <button
-                onClick={handlePlaceOrder}
-                disabled={processing}
-                className="w-full bg-green-600 text-white py-3 rounded-lg hover:bg-green-700 font-medium flex items-center justify-center space-x-2 disabled:bg-gray-400 disabled:cursor-not-allowed"
-              >
-                <Lock size={20} />
-                <span>{processing ? "Processing..." : "Place Order"}</span>
-              </button>
-
-              <div className="mt-4 flex items-center justify-center space-x-2 text-sm text-gray-500">
-                <Lock size={16} />
-                <span>Secure payment</span>
-              </div>
             </div>
-          </div>
+          </fieldset>
+
+          {checkoutDetails && (
+            <section
+              aria-labelledby="delivery-heading"
+              className="rounded-xl border border-gray-200 bg-white p-4 sm:p-6"
+            >
+              <div className="flex items-center justify-between gap-4">
+                <h2
+                  id="delivery-heading"
+                  className="text-lg font-semibold text-gray-900"
+                >
+                  Delivering to
+                </h2>
+                <Link
+                  href="/checkout"
+                  className={`py-1 text-sm ${TEXT_ACTION}`}
+                >
+                  Change
+                </Link>
+              </div>
+              <address className="mt-2 text-sm leading-6 wrap-anywhere text-gray-600 not-italic">
+                <span className="block font-medium text-gray-900">
+                  {checkoutDetails.name}
+                </span>
+                <span className="block">
+                  {[
+                    checkoutDetails.address,
+                    checkoutDetails.address2,
+                    checkoutDetails.landmark,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </span>
+                <span className="block">
+                  {checkoutDetails.city}, {checkoutDetails.state}{" "}
+                  {checkoutDetails.zipCode}
+                </span>
+                <span className="block">+91 {checkoutDetails.phone}</span>
+                <span className="block">{checkoutDetails.email}</span>
+              </address>
+            </section>
+          )}
         </div>
+
+        <section
+          aria-labelledby="summary-heading"
+          className="rounded-xl border border-gray-200 bg-white p-4 sm:p-6 lg:sticky lg:top-24"
+        >
+          <h2
+            id="summary-heading"
+            className="text-lg font-semibold text-gray-900"
+          >
+            Order summary
+          </h2>
+          <OrderItems items={cart} />
+          <p className="mt-6 flex justify-between gap-4 border-t border-gray-200 pt-4 text-lg font-bold text-gray-900 tabular-nums">
+            <span>Total</span>
+            <span>{total}</span>
+          </p>
+          <p className="mt-1 text-sm text-gray-600">
+            Includes GST, shipping and any discount.
+          </p>
+
+          {error && (
+            <p role="alert" className={`mt-6 ${ERROR_BOX}`}>
+              {error}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={handlePlaceOrder}
+            disabled={processing}
+            className={`mt-6 w-full ${PRIMARY_BUTTON}`}
+          >
+            <Lock className="h-4 w-4" aria-hidden="true" />
+            {processing
+              ? "Please wait..."
+              : paymentMethod === "cod"
+              ? "Place order"
+              : `Pay ${total}`}
+          </button>
+        </section>
       </div>
     </main>
   );

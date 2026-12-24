@@ -9,7 +9,7 @@ export interface PromoRules {
   endDate: string;
 }
 
-const FREE_SHIPPING_MIN = 500;
+export const FREE_SHIPPING_MIN = 500;
 const SHIPPING_FEE = 50;
 const GST_RATE = 0.18;
 

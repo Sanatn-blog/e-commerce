@@ -1,43 +1,27 @@
-import NewArrivalsClient from "./NewArrivalsClient";
-import connectDB from "@/lib/mongodb";
-import Product from "@/models/Product";
-import { keepLastGoodPage } from "@/lib/pageData";
+import ProductListing, { ListingHeader } from "../components/ProductListing";
+import { getStoreProducts } from "@/lib/getStoreProducts";
 
 // Refresh at most once a minute, so new stock and prices show without a deploy
 export const revalidate = 60;
 
-async function getNewArrivals() {
-  try {
-    await connectDB();
-    // Get products from last 30 days, sorted by newest first
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+const NEW_FOR_DAYS = 30;
 
-    const products = await Product.find({
-      createdAt: { $gte: thirtyDaysAgo },
-    })
-      .sort({ createdAt: -1 })
-      .lean();
+export default async function NewArrivalsPage() {
+  const since = new Date();
+  since.setDate(since.getDate() - NEW_FOR_DAYS);
+  const products = await getStoreProducts({ createdAt: { $gte: since } });
 
-    return products.map((product) => ({
-      id: product._id.toString(),
-      name: product.name,
-      price: product.price,
-      originalPrice: product.originalPrice,
-      stock: product.stock,
-      image: product.images?.[0]?.url || "/placeholder.jpg",
-      category: product.category,
-      rating: 4.5,
-      reviews: 0,
-    }));
-  } catch (error) {
-    console.error("Error fetching new arrivals:", error);
-    keepLastGoodPage(error);
-    return [];
-  }
-}
-
-export default async function NewArrivals() {
-  const newArrivals = await getNewArrivals();
-  return <NewArrivalsClient products={newArrivals} />;
+  return (
+    <ProductListing
+      header={
+        <ListingHeader
+          title="New arrivals"
+          description={`Styles added in the last ${NEW_FOR_DAYS} days.`}
+        />
+      }
+      products={products}
+      filterBy="category"
+      emptyTitle="No new products this month"
+    />
+  );
 }
