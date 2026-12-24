@@ -7,6 +7,7 @@ import {
   useEffect,
   ReactNode,
 } from "react";
+import type { PromoRules } from "@/lib/pricing";
 
 interface CartItem {
   _id: string;
@@ -19,13 +20,6 @@ interface CartItem {
   color?: string;
 }
 
-interface PromoCode {
-  code: string;
-  discountAmount: number;
-  discountType: string;
-  discountValue: number;
-}
-
 interface CartContextType {
   cart: CartItem[];
   addToCart: (item: Omit<CartItem, "quantity">, quantity?: number) => void;
@@ -36,18 +30,19 @@ interface CartContextType {
     size?: string,
     color?: string
   ) => void;
+  updatePrices: (prices: Record<string, number>) => void;
   clearCart: () => void;
   cartCount: number;
   cartTotal: number;
-  appliedPromo: PromoCode | null;
-  setAppliedPromo: (promo: PromoCode | null) => void;
+  appliedPromo: PromoRules | null;
+  setAppliedPromo: (promo: PromoRules | null) => void;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [appliedPromo, setAppliedPromo] = useState<PromoCode | null>(null);
+  const [appliedPromo, setAppliedPromo] = useState<PromoRules | null>(null);
 
   // Load cart from localStorage on mount
   useEffect(() => {
@@ -57,7 +52,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
     const savedPromo = localStorage.getItem("appliedPromo");
     if (savedPromo) {
-      setAppliedPromo(JSON.parse(savedPromo));
+      const promo: PromoRules = JSON.parse(savedPromo);
+      // Drops expired codes, and ones saved before the rules were stored
+      if (new Date(promo.endDate) > new Date()) {
+        setAppliedPromo(promo);
+      }
     }
   }, []);
 
@@ -124,6 +123,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
     );
   };
 
+  // Applies current prices from the server, keyed by product id
+  const updatePrices = (prices: Record<string, number>) => {
+    setCart((prev) =>
+      prev.map((item) => ({ ...item, price: prices[item._id] ?? item.price }))
+    );
+  };
+
   const clearCart = () => {
     setCart([]);
     setAppliedPromo(null);
@@ -142,6 +148,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         addToCart,
         removeFromCart,
         updateQuantity,
+        updatePrices,
         clearCart,
         cartCount,
         cartTotal,

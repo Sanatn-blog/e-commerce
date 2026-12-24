@@ -28,6 +28,8 @@ interface Order {
   items: number;
   total: number;
   subtotal: number;
+  discount?: number;
+  promoCode?: string;
   shipping: number;
   tax: number;
   status: string;
@@ -120,7 +122,8 @@ export default function OrdersTable() {
       });
 
       if (!response.ok) {
-        throw new Error("Failed to update order status");
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.error || "Failed to update order status");
       }
 
       // Refresh orders
@@ -558,6 +561,16 @@ export default function OrdersTable() {
                       ₹{selectedOrder.subtotal.toFixed(0)}
                     </p>
                   </div>
+                  {!!selectedOrder.discount && (
+                    <div className="flex justify-between">
+                      <p className="text-sm text-gray-500">
+                        Discount ({selectedOrder.promoCode})
+                      </p>
+                      <p className="text-gray-900">
+                        -₹{selectedOrder.discount.toFixed(0)}
+                      </p>
+                    </div>
+                  )}
                   <div className="flex justify-between">
                     <p className="text-sm text-gray-500">Shipping</p>
                     <p className="text-gray-900">

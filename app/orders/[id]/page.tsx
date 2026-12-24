@@ -42,6 +42,8 @@ interface Order {
   orderNumber: string;
   items: OrderItem[];
   subtotal: number;
+  discount?: number;
+  promoCode?: string;
   shipping: number;
   tax: number;
   total: number;
@@ -501,6 +503,12 @@ export default function OrderDetailsPage() {
                     <span>Subtotal</span>
                     <span>₹{order.subtotal.toFixed(0)}</span>
                   </div>
+                  {!!order.discount && (
+                    <div className="flex justify-between text-green-700">
+                      <span>Discount ({order.promoCode})</span>
+                      <span>-₹{order.discount.toFixed(0)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-gray-700">
                     <span>Shipping</span>
                     <span>

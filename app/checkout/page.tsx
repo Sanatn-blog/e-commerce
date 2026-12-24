@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "../context/CartContext";
+import { getOrderTotals } from "@/lib/pricing";
 import { Lock, User, MapPin, ArrowLeft, Plus, Check } from "lucide-react";
 import Link from "next/link";
 
@@ -34,7 +35,7 @@ interface CustomerDetails {
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { cart, cartTotal } = useCart();
+  const { cart, cartTotal, appliedPromo } = useCart();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showOtpModal, setShowOtpModal] = useState(false);
@@ -58,10 +59,10 @@ export default function CheckoutPage() {
     landmark: "",
   });
 
-  const subtotal = cartTotal;
-  const shipping = subtotal >= 500 ? 0 : 50;
-  const tax = subtotal * 0.18; // 18% GST
-  const total = subtotal + shipping + tax;
+  const { subtotal, discount, shipping, tax, total } = getOrderTotals(
+    cartTotal,
+    appliedPromo
+  );
 
   useEffect(() => {
     if (cart.length === 0) {
@@ -742,6 +743,12 @@ export default function CheckoutPage() {
                   <span>Subtotal</span>
                   <span>₹{subtotal.toFixed(0)}</span>
                 </div>
+                {appliedPromo && discount > 0 && (
+                  <div className="flex justify-between text-green-600 font-medium">
+                    <span>Discount ({appliedPromo.code})</span>
+                    <span>-₹{discount.toFixed(0)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-gray-600">
                   <span>Shipping</span>
                   <span>

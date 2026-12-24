@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useCart } from "../context/CartContext";
+import { getOrderTotals } from "@/lib/pricing";
 import { useState } from "react";
 import dynamic from "next/dynamic";
 
@@ -34,12 +35,13 @@ export default function CartPage() {
   const [showSparkles, setShowSparkles] = useState(false);
 
   // Prices are already in INR
-  const subtotal = cartTotal;
-  const discount = appliedPromo?.discountAmount || 0;
-  const subtotalAfterDiscount = subtotal - discount;
-  const shipping = subtotal > 0 ? (subtotalAfterDiscount >= 500 ? 0 : 50) : 0; // Free shipping over ₹500
-  const tax = subtotalAfterDiscount * 0.18; // 18% GST in India
-  const total = subtotalAfterDiscount + shipping + tax;
+  const { subtotal, discount, shipping, tax, total } = getOrderTotals(
+    cartTotal,
+    appliedPromo
+  );
+  const amountToUnlockPromo = appliedPromo
+    ? appliedPromo.minPurchaseAmount - subtotal
+    : 0;
 
   const handleApplyPromo = async () => {
     if (!promoCode.trim()) {
@@ -314,8 +316,11 @@ export default function CartPage() {
                                   : `₹${appliedPromo.discountValue.toFixed(
                                       0
                                     )} off`}{" "}
-                                - You saved ₹
-                                {appliedPromo.discountAmount.toFixed(0)}! 🎉
+                                {amountToUnlockPromo > 0
+                                  ? `- Add ₹${Math.ceil(
+                                      amountToUnlockPromo
+                                    )} more to use this code`
+                                  : `- You saved ₹${discount.toFixed(0)}! 🎉`}
                               </p>
                             </div>
                           </div>
@@ -372,7 +377,7 @@ export default function CartPage() {
                       <span>Subtotal ({cart.length} items)</span>
                       <span>₹{subtotal.toFixed(0)}</span>
                     </div>
-                    {appliedPromo && (
+                    {appliedPromo && discount > 0 && (
                       <div className="flex justify-between text-green-600 font-medium">
                         <span>Discount ({appliedPromo.code})</span>
                         <span>-₹{discount.toFixed(0)}</span>
