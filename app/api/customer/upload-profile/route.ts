@@ -3,6 +3,7 @@ import { getCustomerSession } from "@/lib/customerAuth";
 import connectDB from "@/lib/mongodb";
 import Customer from "@/models/Customer";
 import { uploadImage, deleteImage } from "@/lib/cloudinary";
+import { InvalidImageError } from "@/lib/compressImage";
 
 export async function POST(req: NextRequest) {
   try {
@@ -30,19 +31,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Delete old image from Cloudinary if it exists
-    if (customer.image) {
-      try {
-        // Extract public_id from the Cloudinary URL
-        const urlParts = customer.image.split("/");
-        const publicIdWithExt = urlParts.slice(-2).join("/");
-        const publicId = publicIdWithExt.split(".")[0];
-        await deleteImage(publicId);
-      } catch (error) {
-        console.error("Error deleting old image:", error);
-        // Continue even if deletion fails
-      }
-    }
+    const oldImage = customer.image;
 
     // Upload new image to Cloudinary
     console.log("Uploading image to Cloudinary...");
@@ -53,6 +42,20 @@ export async function POST(req: NextRequest) {
     customer.image = uploadResult.url;
     await customer.save();
     console.log("Customer updated with new image");
+
+    // Delete old image from Cloudinary if it exists
+    if (oldImage) {
+      try {
+        // Extract public_id from the Cloudinary URL
+        const urlParts = oldImage.split("/");
+        const publicIdWithExt = urlParts.slice(-2).join("/");
+        const publicId = publicIdWithExt.split(".")[0];
+        await deleteImage(publicId);
+      } catch (error) {
+        console.error("Error deleting old image:", error);
+        // Continue even if deletion fails
+      }
+    }
 
     return NextResponse.json({
       message: "Profile image updated successfully",
@@ -65,6 +68,9 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (error) {
+    if (error instanceof InvalidImageError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error("Upload profile error:", error);
     const errorMessage =
       error instanceof Error ? error.message : "Unknown error";

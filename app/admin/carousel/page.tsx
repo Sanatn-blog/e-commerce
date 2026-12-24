@@ -100,10 +100,11 @@ export default function CarouselManagement() {
 
           if (response.ok) {
             const data = await response.json();
-            setFormData({ ...formData, image: data.url });
+            setFormData({ ...formData, image: data.data.url });
             toast.success("Image uploaded successfully");
           } else {
-            toast.error("Failed to upload image");
+            const data = await response.json().catch(() => null);
+            toast.error(data?.error || "Failed to upload image");
           }
         } catch (error) {
           console.error("Upload error:", error);

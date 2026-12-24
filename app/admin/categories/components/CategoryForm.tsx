@@ -128,11 +128,13 @@ export default function CategoryForm({ categoryId }: CategoryFormProps) {
       });
       const data = await response.json();
       if (data.success) {
-        setFormData((prev) => ({ ...prev, image: data.url }));
-        setImagePreview(data.url);
+        setFormData((prev) => ({ ...prev, image: data.data.url }));
+        setImagePreview(data.data.url);
         toast.success("Image uploaded successfully!", { id: loadingToast });
       } else {
-        toast.error("Failed to upload image", { id: loadingToast });
+        toast.error(data.error || "Failed to upload image", {
+          id: loadingToast,
+        });
       }
     } catch (error) {
       console.error("Error uploading image:", error);
