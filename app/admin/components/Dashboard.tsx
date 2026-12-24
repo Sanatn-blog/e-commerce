@@ -138,7 +138,7 @@ function Stats({ overview, monthlyRevenue }: Analytics) {
     {
       label: "Average order",
       value: formatCurrency(overview.avgOrderValue),
-      details: ["Across all orders"],
+      details: ["Without cancelled orders"],
     },
     {
       label: "Customers",

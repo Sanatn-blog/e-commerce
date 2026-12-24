@@ -58,11 +58,14 @@ export async function GET(
     // Calculate statistics
     const allOrders = await Order.find({ customerId: customerId }).lean();
     const totalOrders = allOrders.length;
-    const totalSpent = allOrders.reduce(
+    // The customer pays nothing for a cancelled order
+    const keptOrders = allOrders.filter((order) => order.status !== "cancelled");
+    const totalSpent = keptOrders.reduce(
       (sum, order) => sum + (order.total || 0),
       0
     );
-    const averageOrderValue = totalOrders > 0 ? totalSpent / totalOrders : 0;
+    const averageOrderValue =
+      keptOrders.length > 0 ? totalSpent / keptOrders.length : 0;
 
     return NextResponse.json({
       customer,
