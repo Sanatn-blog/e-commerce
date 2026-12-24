@@ -35,7 +35,7 @@ interface CustomerDetails {
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { cart, cartTotal, appliedPromo } = useCart();
+  const { cart, cartLoaded, cartTotal, appliedPromo } = useCart();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showOtpModal, setShowOtpModal] = useState(false);
@@ -65,6 +65,7 @@ export default function CheckoutPage() {
   );
 
   useEffect(() => {
+    if (!cartLoaded) return;
     if (cart.length === 0) {
       router.push("/cart");
       return;
@@ -140,7 +141,7 @@ export default function CheckoutPage() {
         setLoading(false);
       })
       .catch(() => setLoading(false));
-  }, [cart, router]);
+  }, [cart, cartLoaded, router]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;

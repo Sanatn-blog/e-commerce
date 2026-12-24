@@ -448,7 +448,7 @@ export default function CartPage() {
                           clipRule="evenodd"
                         />
                       </svg>
-                      <span>7 days return & exchange</span>
+                      <span>30 days return & exchange</span>
                     </div>
                     <div className="flex items-center space-x-3 text-sm text-gray-600">
                       <svg

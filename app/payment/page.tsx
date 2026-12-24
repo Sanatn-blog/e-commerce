@@ -26,8 +26,14 @@ interface CheckoutDetails {
 
 export default function PaymentPage() {
   const router = useRouter();
-  const { cart, clearCart, updatePrices, appliedPromo, setAppliedPromo } =
-    useCart();
+  const {
+    cart,
+    cartLoaded,
+    clearCart,
+    updatePrices,
+    appliedPromo,
+    setAppliedPromo,
+  } = useCart();
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
   const [orderPlaced, setOrderPlaced] = useState(false);
@@ -42,7 +48,7 @@ export default function PaymentPage() {
 
   useEffect(() => {
     // The cart is emptied once the order is placed; stay on the success screen
-    if (orderPlaced) return;
+    if (!cartLoaded || orderPlaced) return;
 
     const details = sessionStorage.getItem("checkoutDetails");
     const total = sessionStorage.getItem("orderTotal");
@@ -66,7 +72,7 @@ export default function PaymentPage() {
     return () => {
       document.body.removeChild(script);
     };
-  }, [cart, router, orderPlaced]);
+  }, [cart, cartLoaded, router, orderPlaced]);
 
   // Sent with every order. The server works out the real total itself and
   // refuses if it differs from the one shown here.
