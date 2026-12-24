@@ -20,6 +20,11 @@ async function getProducts() {
     // Convert MongoDB documents to plain objects and serialize dates
     return products.map((product) => {
       const doc = product as unknown as MongoDocument & {
+        name: string;
+        price: number;
+        originalPrice?: number;
+        category: string;
+        stock?: number;
         images?: Array<{ public_id: string; url: string; _id?: unknown }>;
         createdAt: Date;
         updatedAt: Date;
@@ -85,8 +90,6 @@ async function getCarousels() {
       .sort({ order: 1 })
       .lean();
 
-    console.log("Server: Fetched carousels from DB:", carousels.length);
-
     const mappedCarousels = carousels.map((carousel) => {
       const doc = carousel as unknown as MongoDocument & {
         title: string;
@@ -105,7 +108,6 @@ async function getCarousels() {
         order: doc.order,
         isActive: doc.isActive,
       };
-      console.log("Server: Carousel item image URL:", result.image);
       return result;
     });
 
@@ -117,9 +119,11 @@ async function getCarousels() {
 }
 
 export default async function Home() {
-  const products = await getProducts();
-  const categories = await getCategories();
-  const carousels = await getCarousels();
+  const [products, categories, carousels] = await Promise.all([
+    getProducts(),
+    getCategories(),
+    getCarousels(),
+  ]);
 
   return (
     <HomePageClient

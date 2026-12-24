@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
@@ -19,180 +19,155 @@ interface CarouselProps {
   items: CarouselItem[];
 }
 
+const SWIPE_THRESHOLD = 40;
+
 export default function Carousel({ items }: CarouselProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isAutoPlaying, setIsAutoPlaying] = useState(true);
+  const [isPaused, setIsPaused] = useState(false);
   const [imageErrors, setImageErrors] = useState<Set<string>>(new Set());
-  const [loadedImages, setLoadedImages] = useState<Set<string>>(new Set());
+  const touchStartX = useRef<number | null>(null);
 
   const activeItems = items.filter((item) => item.isActive);
-
-  const handleImageLoad = (itemId: string) => {
-    console.log(`✅ Image loaded successfully for item: ${itemId}`);
-    setLoadedImages((prev) => new Set(prev).add(itemId));
-  };
-
-  // Debug logging
-  useEffect(() => {
-    console.log("=== CAROUSEL DEBUG ===");
-    console.log("Total items received:", items.length);
-    console.log("Carousel items:", items);
-    console.log("Active items:", activeItems.length);
-    console.log("Active items data:", activeItems);
-    if (activeItems.length > 0) {
-      console.log("First item image URL:", activeItems[0].image);
-      console.log("Current index:", currentIndex);
-    }
-    console.log("=== END DEBUG ===");
-  }, [items, activeItems, currentIndex]);
-
-  const handleImageError = (itemId: string) => {
-    console.error(`Failed to load image for carousel item: ${itemId}`);
-    setImageErrors((prev) => new Set(prev).add(itemId));
-  };
+  const count = activeItems.length;
 
   useEffect(() => {
-    if (!isAutoPlaying || activeItems.length === 0) return;
+    if (!isAutoPlaying || isPaused || count < 2) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const interval = setInterval(() => {
-      setCurrentIndex((prev) => (prev + 1) % activeItems.length);
+      setCurrentIndex((prev) => (prev + 1) % count);
     }, 5000);
 
     return () => clearInterval(interval);
-  }, [isAutoPlaying, activeItems.length]);
+  }, [isAutoPlaying, isPaused, count]);
 
-  const goToPrevious = () => {
-    setCurrentIndex((prev) => (prev === 0 ? activeItems.length - 1 : prev - 1));
+  const goTo = (index: number) => {
+    setCurrentIndex((index + count) % count);
     setIsAutoPlaying(false);
   };
 
-  const goToNext = () => {
-    setCurrentIndex((prev) => (prev + 1) % activeItems.length);
-    setIsAutoPlaying(false);
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null || count < 2) return;
+    const distance = e.changedTouches[0].clientX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(distance) > SWIPE_THRESHOLD) {
+      goTo(currentIndex + (distance < 0 ? 1 : -1));
+    }
   };
 
-  const goToSlide = (index: number) => {
-    setCurrentIndex(index);
-    setIsAutoPlaying(false);
-  };
-
-  if (activeItems.length === 0) {
+  if (count === 0) {
     return null;
   }
 
   return (
-    <div className="relative w-full h-[400px] md:h-[500px] lg:h-[600px] overflow-hidden">
-      {/* Carousel Items */}
-      <div className="relative h-full">
-        {activeItems.map((item, index) => (
-          <div
-            key={item._id}
-            className={`absolute inset-0 transition-opacity duration-700 ${index === currentIndex ? "opacity-100" : "opacity-0"
-              }`}
-          >
-            {item.link ? (
-              <Link href={item.link} className="block h-full">
-                <div className="relative h-full">
-                  {imageErrors.has(item._id) ? (
-                    <div className="w-full h-full bg-linear-to-r from-gray-700 to-gray-900 flex items-center justify-center">
-                      <p className="text-white text-lg">Image failed to load</p>
-                    </div>
-                  ) : (
-                    <>
-                      {!loadedImages.has(item._id) && (
-                        <div className="absolute inset-0 flex items-center justify-center bg-gray-800 z-10">
-                          <div className="text-white text-center">
-                            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white mx-auto mb-2"></div>
-                            <p>Loading image...</p>
-                          </div>
-                        </div>
-                      )}
-                      <Image
-                        src={item.image}
-                        alt={item.title}
-                        fill
-                        className="object-contain"
-                        onLoad={() => handleImageLoad(item._id)}
-                        onError={() => handleImageError(item._id)}
-                        priority={index === 0}
-                        sizes="100vw"
-                        unoptimized
-                      />
-                    </>
-                  )}
-                </div>
-              </Link>
-            ) : (
-              <div className="relative h-full">
-                {imageErrors.has(item._id) ? (
-                  <div className="w-full h-full bg-linear-to-r flex items-center justify-center">
-                    <p className="text-white text-lg">Image failed to load</p>
-                  </div>
-                ) : (
-                  <>
-                    {!loadedImages.has(item._id) && (
-                      <div className="absolute inset-0 flex items-center justify-center z-10">
-                        <div className="text-white text-center">
-                          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white mx-auto mb-2"></div>
-                          <p>Loading image...</p>
-                        </div>
-                      </div>
-                    )}
-                    <Image
-                      src={item.image}
-                      alt={item.title}
-                      fill
-                      className="object-contain"
-                      onLoad={() => handleImageLoad(item._id)}
-                      onError={() => handleImageError(item._id)}
-                      priority={index === 0}
-                      sizes="100vw"
-                      unoptimized
-                    />
-                  </>
-                )}
-              </div>
+    <section
+      aria-roledescription="carousel"
+      aria-label="Featured offers"
+      className="relative w-full aspect-video md:aspect-auto md:h-[460px] lg:h-[540px] overflow-hidden bg-gray-100"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+      onFocus={() => setIsPaused(true)}
+      onBlur={() => setIsPaused(false)}
+      onTouchStart={(e) => {
+        touchStartX.current = e.touches[0].clientX;
+      }}
+      onTouchEnd={handleTouchEnd}
+    >
+      {activeItems.map((item, index) => {
+        const isCurrent = index === currentIndex;
+        const slide = imageErrors.has(item._id) ? (
+          <div className="h-full flex flex-col items-center justify-center bg-gray-900 text-white text-center px-14">
+            <p className="text-2xl md:text-4xl font-bold">{item.title}</p>
+            {item.subtitle && (
+              <p className="mt-2 text-gray-300">{item.subtitle}</p>
             )}
           </div>
-        ))}
-      </div>
+        ) : (
+          <>
+            {/* Blurred copy fills the space around banners of any shape */}
+            <Image
+              src={item.image}
+              alt=""
+              fill
+              sizes="100vw"
+              className="object-cover scale-110 blur-2xl opacity-60"
+              unoptimized
+            />
+            <Image
+              src={item.image}
+              alt={item.title}
+              fill
+              sizes="100vw"
+              className="object-contain"
+              onError={() =>
+                setImageErrors((prev) => new Set(prev).add(item._id))
+              }
+              priority={index === 0}
+              unoptimized
+            />
+          </>
+        );
 
-      {/* Navigation Arrows */}
-      {activeItems.length > 1 && (
+        return (
+          <div
+            key={item._id}
+            // Hidden slides must not catch clicks meant for the visible one
+            inert={!isCurrent}
+            className={`absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none ${
+              isCurrent ? "opacity-100" : "opacity-0 pointer-events-none"
+            }`}
+          >
+            {item.link ? (
+              <Link href={item.link} className="relative block h-full">
+                {slide}
+              </Link>
+            ) : (
+              <div className="relative h-full">{slide}</div>
+            )}
+          </div>
+        );
+      })}
+
+      {count > 1 && (
         <>
           <button
-            onClick={goToPrevious}
-            className="absolute left-4 top-1/2 -translate-y-1/2 z-20 bg-white bg-opacity-80 hover:bg-opacity-100 text-gray-900 p-3 rounded-full transition-all shadow-lg"
+            type="button"
+            onClick={() => goTo(currentIndex - 1)}
+            className="hidden sm:flex absolute left-4 top-1/2 -translate-y-1/2 z-20 h-11 w-11 items-center justify-center rounded-full bg-white/90 hover:bg-white text-gray-900 shadow-md transition-colors"
             aria-label="Previous slide"
           >
-            <ChevronLeft size={28} />
+            <ChevronLeft size={24} />
           </button>
           <button
-            onClick={goToNext}
-            className="absolute right-4 top-1/2 -translate-y-1/2 z-20 bg-white bg-opacity-80 hover:bg-opacity-100 text-gray-900 p-3 rounded-full transition-all shadow-lg"
+            type="button"
+            onClick={() => goTo(currentIndex + 1)}
+            className="hidden sm:flex absolute right-4 top-1/2 -translate-y-1/2 z-20 h-11 w-11 items-center justify-center rounded-full bg-white/90 hover:bg-white text-gray-900 shadow-md transition-colors"
             aria-label="Next slide"
           >
-            <ChevronRight size={28} />
+            <ChevronRight size={24} />
           </button>
+
+          <div className="absolute bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 z-20 flex rounded-full bg-black/35 px-1.5">
+            {activeItems.map((item, index) => (
+              <button
+                type="button"
+                key={item._id}
+                onClick={() => goTo(index)}
+                className="px-1.5 py-2.5"
+                aria-label={`Go to slide ${index + 1}`}
+                aria-current={index === currentIndex}
+              >
+                <span
+                  className={`block h-2 rounded-full transition-all ${
+                    index === currentIndex ? "bg-white w-6" : "bg-white/60 w-2"
+                  }`}
+                />
+              </button>
+            ))}
+          </div>
         </>
       )}
-
-      {/* Dots Indicator */}
-      {activeItems.length > 1 && (
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 z-20">
-          {activeItems.map((_, index) => (
-            <button
-              key={index}
-              onClick={() => goToSlide(index)}
-              className={`h-3 rounded-full transition-all shadow-lg ${index === currentIndex
-                  ? "bg-white w-8"
-                  : "bg-white bg-opacity-70 hover:bg-opacity-100 w-3"
-                }`}
-              aria-label={`Go to slide ${index + 1}`}
-            />
-          ))}
-        </div>
-      )}
-    </div>
+    </section>
   );
 }

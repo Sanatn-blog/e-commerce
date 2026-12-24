@@ -1,11 +1,14 @@
 import CategoryProductsClient from "../components/CategoryProductsClient";
 import connectDB from "@/lib/mongodb";
 import Product from "@/models/Product";
+import { categorySlugs } from "@/lib/productCategories";
 
 async function getMenProducts() {
   try {
     await connectDB();
-    const products = await Product.find({ category: "mens-clothing" })
+    const products = await Product.find({
+      category: { $in: categorySlugs("men") },
+    })
       .sort({ createdAt: -1 })
       .lean();
     return products.map((product) => ({
@@ -43,7 +46,7 @@ export default async function Men() {
 
       <CategoryProductsClient
         initialProducts={menProducts}
-        category="mens-clothing"
+        category="men"
         subcategories={["Shirts", "Pants", "Outerwear", "Footwear"]}
         ringColor="blue"
       />

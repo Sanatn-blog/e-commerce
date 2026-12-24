@@ -49,40 +49,49 @@ export default function Newsletter() {
   };
 
   return (
-    <section className="py-12">
-      <div className="bg-linear-to-r from-rose-500 to-pink-600 rounded-2xl p-8 sm:p-12 text-white text-center">
-        <h2 className="text-3xl sm:text-4xl font-bold mb-4">
-          Subscribe to Our Newsletter
-        </h2>
-        <p className="text-rose-50 mb-8 max-w-2xl mx-auto">
-          Get the latest updates on new products and upcoming sales. Plus, get
-          10% off your first order!
-        </p>
-        <form onSubmit={handleSubmit} className="max-w-md mx-auto">
+    <section className="py-10 sm:py-14">
+      <div className="bg-rose-50 border border-rose-100 rounded-2xl p-6 sm:p-10 grid gap-6 lg:grid-cols-2 lg:items-center">
+        <div>
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">
+            Get 10% off your first order
+          </h2>
+          <p className="mt-2 text-gray-600">
+            Subscribe to our newsletter for new products and upcoming sales.
+          </p>
+        </div>
+        <form onSubmit={handleSubmit}>
+          <label
+            htmlFor="newsletter-email"
+            className="block text-sm font-medium text-gray-900 mb-2"
+          >
+            Email address
+          </label>
           <div className="flex flex-col sm:flex-row gap-3">
             <input
+              id="newsletter-email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your email"
+              placeholder="you@example.com"
               required
-              className="flex-1 px-4 py-3 rounded-lg text-gray-100 placeholder:text-white border-2 border-white focus:outline-none focus:ring-2 focus:ring-white"
+              className="sm:flex-1 min-h-12 px-4 rounded-lg bg-white text-gray-900 placeholder:text-gray-500 border border-gray-300 focus:outline-none focus:ring-2 focus:ring-rose-600 focus:border-transparent"
             />
             <button
               type="submit"
               disabled={isLoading}
-              className="bg-white text-rose-600 px-8 py-3 rounded-lg font-semibold hover:bg-gray-100 transition disabled:opacity-50 disabled:cursor-not-allowed"
+              className="min-h-12 bg-rose-600 text-white px-8 rounded-lg font-semibold hover:bg-rose-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isLoading ? "Subscribing..." : "Subscribe"}
             </button>
           </div>
           {errorMessage && (
-            <p className="mt-3 text-red-100 bg-red-500/30 px-4 py-2 rounded-lg text-sm">
+            <p role="alert" className="mt-3 text-red-700 text-sm">
               {errorMessage}
             </p>
           )}
           {successMessage && (
-            <p className="mt-3 text-green-100 bg-green-500/30 px-4 py-2 rounded-lg text-sm">
+            <p role="status" className="mt-3 text-green-700 text-sm">
               {successMessage}
             </p>
           )}
