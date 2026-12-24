@@ -1,6 +1,10 @@
 import ProductsPageClient from "../components/ProductsPageClient";
 import connectDB from "@/lib/mongodb";
 import Product from "@/models/Product";
+import { keepLastGoodPage } from "@/lib/pageData";
+
+// Refresh at most once a minute, so new stock and prices show without a deploy
+export const revalidate = 60;
 
 async function getAllProducts() {
   try {
@@ -24,6 +28,7 @@ async function getAllProducts() {
     }));
   } catch (error) {
     console.error("Error fetching products:", error);
+    keepLastGoodPage(error);
     return [];
   }
 }
@@ -59,6 +64,7 @@ async function getFilterOptions() {
     };
   } catch (error) {
     console.error("Error fetching filter options:", error);
+    keepLastGoodPage(error);
     return {
       categories: [],
       subcategories: [],

@@ -1,7 +1,11 @@
 import CategoryProductsClient from "../components/CategoryProductsClient";
 import connectDB from "@/lib/mongodb";
 import Product from "@/models/Product";
+import { keepLastGoodPage } from "@/lib/pageData";
 import { categorySlugs } from "@/lib/productCategories";
+
+// Refresh at most once a minute, so new stock and prices show without a deploy
+export const revalidate = 60;
 
 async function getMenProducts() {
   try {
@@ -16,6 +20,7 @@ async function getMenProducts() {
       name: product.name,
       price: product.price,
       originalPrice: product.originalPrice,
+      stock: product.stock,
       image: product.images?.[0]?.url || "/placeholder.jpg",
       category: product.category,
       subcategory: product.subcategory,
@@ -24,6 +29,7 @@ async function getMenProducts() {
     }));
   } catch (error) {
     console.error("Error fetching men products:", error);
+    keepLastGoodPage(error);
     return [];
   }
 }

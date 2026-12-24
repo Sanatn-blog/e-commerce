@@ -1,8 +1,12 @@
 import HomePageClient from "./components/HomePageClient";
 import connectDB from "@/lib/mongodb";
 import Product from "@/models/Product";
+import { keepLastGoodPage } from "@/lib/pageData";
 import Category from "@/models/Category";
 import Carousel from "@/models/Carousel";
+
+// Refresh at most once a minute, so new stock and prices show without a deploy
+export const revalidate = 60;
 
 type MongoDocument = {
   _id: { toString: () => string };
@@ -46,6 +50,7 @@ async function getProducts() {
     });
   } catch (error) {
     console.error("Failed to fetch products:", error);
+    keepLastGoodPage(error);
     return [];
   }
 }
@@ -79,6 +84,7 @@ async function getCategories() {
     });
   } catch (error) {
     console.error("Failed to fetch categories:", error);
+    keepLastGoodPage(error);
     return [];
   }
 }
@@ -114,6 +120,7 @@ async function getCarousels() {
     return mappedCarousels;
   } catch (error) {
     console.error("Failed to fetch carousels:", error);
+    keepLastGoodPage(error);
     return [];
   }
 }

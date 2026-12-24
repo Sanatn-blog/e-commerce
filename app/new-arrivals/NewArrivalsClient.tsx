@@ -8,6 +8,7 @@ interface Product {
   name: string;
   price: number;
   originalPrice?: number;
+  stock?: number;
   image: string;
   category: string;
   rating: number;
