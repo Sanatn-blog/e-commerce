@@ -34,6 +34,7 @@ interface Order {
     phone: string;
     addressLine1: string;
     addressLine2?: string;
+    landmark?: string;
     city: string;
     state: string;
     zipCode: string;
@@ -220,7 +221,7 @@ export default function OrderDetailsPage() {
                   {address.fullName}
                 </span>
                 <span className="block">
-                  {[address.addressLine1, address.addressLine2]
+                  {[address.addressLine1, address.addressLine2, address.landmark]
                     .filter(Boolean)
                     .join(", ")}
                 </span>

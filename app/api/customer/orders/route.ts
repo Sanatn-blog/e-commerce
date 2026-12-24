@@ -126,6 +126,7 @@ export async function POST(req: NextRequest) {
         phone: customerDetails.phone,
         addressLine1: customerDetails.address,
         addressLine2: customerDetails.address2 || "",
+        landmark: customerDetails.landmark || "",
         city: customerDetails.city,
         state: customerDetails.state,
         zipCode: customerDetails.zipCode,

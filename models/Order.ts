@@ -28,6 +28,7 @@ export interface IShippingAddress {
   phone: string;
   addressLine1: string;
   addressLine2?: string;
+  landmark?: string;
   city: string;
   state: string;
   zipCode: string;
@@ -114,6 +115,7 @@ const OrderSchema: Schema = new Schema(
       phone: { type: String, required: true },
       addressLine1: { type: String, required: true },
       addressLine2: String,
+      landmark: String,
       city: { type: String, required: true },
       state: { type: String, required: true },
       zipCode: { type: String, required: true },
