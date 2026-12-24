@@ -8,7 +8,7 @@ import {
   ReactNode,
 } from "react";
 
-interface Customer {
+export interface Customer {
   id: string;
   email: string;
   name?: string;
@@ -37,7 +37,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       if (res.ok) {
         const data = await res.json();
-        console.log("Fetched customer data:", data.customer);
         setCustomer(data.customer);
       } else {
         setCustomer(null);

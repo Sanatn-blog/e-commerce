@@ -2,10 +2,24 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { ArrowLeft, Lock } from "lucide-react";
+import {
+  CODE_INPUT,
+  ERROR_BOX,
+  INPUT,
+  LABEL,
+  PRIMARY_BUTTON,
+  SECONDARY_BUTTON,
+  TEXT_ACTION,
+} from "../components/formStyles";
+import AddressFields from "../components/AddressFields";
+import Dialog from "../components/Dialog";
+import OrderItems from "../components/OrderItems";
+import OrderTotals from "../components/OrderTotals";
+import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { getOrderTotals } from "@/lib/pricing";
-import { Lock, User, MapPin, ArrowLeft, Plus, Check } from "lucide-react";
-import Link from "next/link";
 
 interface SavedAddress {
   _id: string;
@@ -33,8 +47,18 @@ interface CustomerDetails {
   landmark?: string;
 }
 
+const EMPTY_ADDRESS = {
+  address: "",
+  address2: "",
+  city: "",
+  state: "",
+  zipCode: "",
+  landmark: "",
+};
+
 export default function CheckoutPage() {
   const router = useRouter();
+  const { refreshCustomer } = useAuth();
   const { cart, cartLoaded, cartTotal, appliedPromo } = useCart();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -51,18 +75,26 @@ export default function CheckoutPage() {
     name: "",
     email: "",
     phone: "",
-    address: "",
-    address2: "",
-    city: "",
-    state: "",
-    zipCode: "",
-    landmark: "",
+    ...EMPTY_ADDRESS,
   });
 
-  const { subtotal, discount, shipping, tax, total } = getOrderTotals(
-    cartTotal,
-    appliedPromo
-  );
+  const totals = getOrderTotals(cartTotal, appliedPromo);
+
+  const selectAddress = (address: SavedAddress) => {
+    setSelectedAddressId(address._id);
+    setCustomerDetails((prev) => ({
+      ...prev,
+      name: address.name,
+      phone: address.phone,
+      address: address.address,
+      address2: address.address2 || "",
+      city: address.city,
+      state: address.state,
+      zipCode: address.zipCode,
+      landmark: address.landmark || "",
+    }));
+    setShowNewAddressForm(false);
+  };
 
   useEffect(() => {
     if (!cartLoaded) return;
@@ -88,50 +120,15 @@ export default function CheckoutPage() {
           fetch("/api/auth/addresses")
             .then((res) => res.json())
             .then((addressData) => {
-              console.log("Address data received:", addressData);
-              if (addressData.addresses && addressData.addresses.length > 0) {
-                console.log("Setting saved addresses:", addressData.addresses);
-                setSavedAddresses(addressData.addresses);
-
-                // Find and select default address
-                const defaultAddr = addressData.addresses.find(
-                  (addr: SavedAddress) => addr.isDefault
-                );
-                if (defaultAddr) {
-                  console.log("Found default address:", defaultAddr);
-                  setSelectedAddressId(defaultAddr._id);
-                  setCustomerDetails((prev) => ({
-                    ...prev,
-                    name: defaultAddr.name,
-                    phone: defaultAddr.phone,
-                    address: defaultAddr.address,
-                    address2: defaultAddr.address2 || "",
-                    city: defaultAddr.city,
-                    state: defaultAddr.state,
-                    zipCode: defaultAddr.zipCode,
-                    landmark: defaultAddr.landmark || "",
-                  }));
-                } else {
-                  // Select first address if no default
-                  console.log("No default, using first address");
-                  const firstAddr = addressData.addresses[0];
-                  setSelectedAddressId(firstAddr._id);
-                  setCustomerDetails((prev) => ({
-                    ...prev,
-                    name: firstAddr.name,
-                    phone: firstAddr.phone,
-                    address: firstAddr.address,
-                    address2: firstAddr.address2 || "",
-                    city: firstAddr.city,
-                    state: firstAddr.state,
-                    zipCode: firstAddr.zipCode,
-                    landmark: firstAddr.landmark || "",
-                  }));
-                }
-              } else {
-                console.log("No saved addresses, showing form");
+              const addresses: SavedAddress[] = addressData.addresses ?? [];
+              if (addresses.length === 0) {
                 setShowNewAddressForm(true);
+                return;
               }
+              setSavedAddresses(addresses);
+              selectAddress(
+                addresses.find((address) => address.isDefault) ?? addresses[0]
+              );
             })
             .catch((err) => {
               console.error("Error fetching addresses:", err);
@@ -143,44 +140,9 @@ export default function CheckoutPage() {
       .catch(() => setLoading(false));
   }, [cart, cartLoaded, router]);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setCustomerDetails({
-      ...customerDetails,
-      [name]: value,
-    });
+  const updateDetails = (update: Partial<CustomerDetails>) => {
+    setCustomerDetails((prev) => ({ ...prev, ...update }));
     setError("");
-
-    // Auto-fill city and state when PIN code is entered (6 digits for India)
-    if (name === "zipCode" && value.length === 6) {
-      lookupPinCode(value);
-    }
-  };
-
-  const lookupPinCode = async (pinCode: string) => {
-    try {
-      const response = await fetch(
-        `https://api.postalpincode.in/pincode/${pinCode}`
-      );
-      if (response.ok) {
-        const data = await response.json();
-        if (
-          data &&
-          data[0]?.Status === "Success" &&
-          data[0]?.PostOffice?.length > 0
-        ) {
-          const postOffice = data[0].PostOffice[0];
-          setCustomerDetails((prev) => ({
-            ...prev,
-            city: postOffice.District || "",
-            state: postOffice.State || "",
-          }));
-        }
-      }
-    } catch (error) {
-      // Silently fail - user can still enter manually
-      console.log("PIN code lookup failed:", error);
-    }
   };
 
   const validateForm = () => {
@@ -257,7 +219,8 @@ export default function CheckoutPage() {
     }
   };
 
-  const handleVerifyOtp = async () => {
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!otp || otp.length !== 6) {
       setError("Please enter a valid 6-digit OTP");
       return;
@@ -302,12 +265,14 @@ export default function CheckoutPage() {
         }),
       });
 
+      await refreshCustomer();
+
       // Store checkout details in session storage
       sessionStorage.setItem(
         "checkoutDetails",
         JSON.stringify(customerDetails)
       );
-      sessionStorage.setItem("orderTotal", total.toFixed(2));
+      sessionStorage.setItem("orderTotal", totals.total.toFixed(2));
 
       // Redirect to payment page
       router.push("/payment");
@@ -318,20 +283,19 @@ export default function CheckoutPage() {
     }
   };
 
-  const handleSelectAddress = (address: SavedAddress) => {
-    setSelectedAddressId(address._id);
-    setCustomerDetails((prev) => ({
-      ...prev,
-      name: address.name,
-      phone: address.phone,
-      address: address.address,
-      address2: address.address2 || "",
-      city: address.city,
-      state: address.state,
-      zipCode: address.zipCode,
-      landmark: address.landmark || "",
-    }));
-    setShowNewAddressForm(false);
+  const handleAddNewAddress = () => {
+    setCustomerDetails((prev) => ({ ...prev, ...EMPTY_ADDRESS }));
+    setError("");
+    setShowNewAddressForm(true);
+  };
+
+  // Put the chosen saved address back, or the half-filled form would be used
+  const handleBackToSaved = () => {
+    const selected = savedAddresses.find(
+      (address) => address._id === selectedAddressId
+    );
+    selectAddress(selected ?? savedAddresses[0]);
+    setError("");
   };
 
   const handleSaveNewAddress = async () => {
@@ -368,7 +332,8 @@ export default function CheckoutPage() {
     }
   };
 
-  const handleProceedToPayment = async () => {
+  const handleProceedToPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (isLoggedIn) {
       if (!validateForm()) return;
 
@@ -397,7 +362,7 @@ export default function CheckoutPage() {
           "checkoutDetails",
           JSON.stringify(customerDetails)
         );
-        sessionStorage.setItem("orderTotal", total.toFixed(2));
+        sessionStorage.setItem("orderTotal", totals.total.toFixed(2));
         router.push("/payment");
       } catch {
         setError("Failed to update profile");
@@ -407,451 +372,242 @@ export default function CheckoutPage() {
     }
   };
 
+  const closeOtpModal = () => {
+    setShowOtpModal(false);
+    setOtp("");
+    setError("");
+  };
+
+  const showSavedAddresses =
+    isLoggedIn && savedAddresses.length > 0 && !showNewAddressForm;
+
   if (loading) {
     return (
-      <main className="grow flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading...</p>
-        </div>
+      <main className="mx-auto w-full max-w-7xl grow px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+        <p role="status" className="text-gray-600">
+          Loading checkout...
+        </p>
       </main>
     );
   }
 
   return (
-    <main className="grow py-12">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <Link
-          href="/cart"
-          className="inline-flex items-center text-blue-600 hover:text-blue-700 mb-6"
-        >
-          <ArrowLeft size={20} className="mr-2" />
-          Back to Cart
-        </Link>
+    <main className="mx-auto w-full max-w-7xl grow px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+      <Link
+        href="/cart"
+        className={`inline-flex items-center gap-2 py-1 text-sm ${TEXT_ACTION}`}
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Back to cart
+      </Link>
+      <h1 className="mt-2 text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">
+        Checkout
+      </h1>
 
-        <h1 className="text-3xl font-bold text-gray-900 mb-8">Checkout</h1>
+      <form
+        onSubmit={handleProceedToPayment}
+        className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-8"
+      >
+        <div className="space-y-6">
+          <section
+            aria-labelledby="contact-heading"
+            className="rounded-xl border border-gray-200 bg-white p-4 sm:p-6"
+          >
+            <h2
+              id="contact-heading"
+              className="mb-4 text-lg font-semibold text-gray-900"
+            >
+              Contact
+            </h2>
+            <label htmlFor="email" className={LABEL}>
+              Email address
+            </label>
+            <input
+              id="email"
+              type="email"
+              autoComplete="email"
+              value={customerDetails.email}
+              onChange={(e) => updateDetails({ email: e.target.value })}
+              placeholder="you@example.com"
+              aria-describedby={isLoggedIn ? undefined : "email-hint"}
+              className={INPUT}
+              required
+            />
+            {!isLoggedIn && (
+              <p id="email-hint" className="mt-2 text-sm text-gray-500">
+                We&apos;ll send a 6-digit code to this address before you pay.
+              </p>
+            )}
+          </section>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Checkout Form */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Customer Information */}
-            <div className="bg-white rounded-lg shadow-sm p-6">
-              <div className="flex items-center space-x-2 mb-6">
-                <User size={24} className="text-blue-600" />
-                <h2 className="text-xl font-semibold text-gray-900">
-                  Customer Information
-                </h2>
-              </div>
-
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Full Name *
-                  </label>
-                  <input
-                    type="text"
-                    name="name"
-                    value={customerDetails.name}
-                    onChange={handleInputChange}
-                    disabled={isLoggedIn && !!customerDetails.name}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 bg-white disabled:bg-gray-100"
-                    placeholder="John Doe"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Phone Number *
-                    </label>
-                    <input
-                      type="tel"
-                      name="phone"
-                      value={customerDetails.phone}
-                      onChange={handleInputChange}
-                      disabled={isLoggedIn && !!customerDetails.phone}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 bg-white disabled:bg-gray-100 disabled:text-gray-700"
-                      placeholder="9876543210"
-                      maxLength={10}
-                    />
-                    <p className="text-xs text-gray-500 mt-1">
-                      Enter 10-digit mobile number
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Email Address *
-                    </label>
-                    <input
-                      type="email"
-                      name="email"
-                      value={customerDetails.email}
-                      onChange={handleInputChange}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 bg-white"
-                      placeholder="john@example.com"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Shipping Address */}
-            <div className="bg-white rounded-lg shadow-sm p-6">
-              <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center space-x-2">
-                  <MapPin size={24} className="text-blue-600" />
-                  <h2 className="text-xl font-semibold text-gray-900">
-                    Shipping Address
-                  </h2>
-                </div>
-                {isLoggedIn &&
-                  savedAddresses.length > 0 &&
-                  !showNewAddressForm && (
-                    <button
-                      onClick={() => setShowNewAddressForm(true)}
-                      className="flex items-center space-x-1 text-blue-600 hover:text-blue-700 text-sm font-medium"
-                    >
-                      <Plus size={16} />
-                      <span>Add New</span>
-                    </button>
-                  )}
-              </div>
-
-              {/* Saved Addresses */}
-              {isLoggedIn &&
-                savedAddresses.length > 0 &&
-                !showNewAddressForm && (
-                  <div className="space-y-3 mb-6">
-                    {savedAddresses.map((address) => (
-                      <div
-                        key={address._id}
-                        onClick={() => handleSelectAddress(address)}
-                        className={`border rounded-lg p-4 cursor-pointer transition-all ${
-                          selectedAddressId === address._id
-                            ? "border-blue-600 bg-blue-50"
-                            : "border-gray-300 hover:border-blue-400"
-                        }`}
-                      >
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <div className="flex items-center space-x-2 mb-2">
-                              <span className="font-semibold text-gray-900">
-                                {address.label}
-                              </span>
-                              {address.isDefault && (
-                                <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full font-medium">
-                                  Default
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-gray-900 font-medium">
-                              {address.name}
-                            </p>
-                            <p className="text-gray-600 text-sm">
-                              {address.phone}
-                            </p>
-                            <p className="text-gray-600 text-sm mt-1">
-                              {address.address}
-                              {address.address2 && `, ${address.address2}`}
-                              {address.landmark && `, ${address.landmark}`}
-                            </p>
-                            <p className="text-gray-600 text-sm">
-                              {address.city}, {address.state} -{" "}
-                              {address.zipCode}
-                            </p>
-                          </div>
-                          {selectedAddressId === address._id && (
-                            <div className="ml-4">
-                              <div className="w-6 h-6 bg-blue-600 rounded-full flex items-center justify-center">
-                                <Check size={16} className="text-white" />
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-              {/* New Address Form or when no saved addresses */}
-              {(!isLoggedIn ||
-                showNewAddressForm ||
-                savedAddresses.length === 0) && (
-                <>
-                  {isLoggedIn && savedAddresses.length > 0 && (
-                    <button
-                      onClick={() => setShowNewAddressForm(false)}
-                      className="text-blue-600 hover:text-blue-700 text-sm font-medium mb-4"
-                    >
-                      ← Back to saved addresses
-                    </button>
-                  )}
-                  <div className="space-y-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Full Name *
-                      </label>
-                      <input
-                        type="text"
-                        name="name"
-                        value={customerDetails.name}
-                        onChange={handleInputChange}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 bg-white"
-                        placeholder="John Doe"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Mobile Number *
-                      </label>
-                      <input
-                        type="tel"
-                        name="phone"
-                        value={customerDetails.phone}
-                        onChange={handleInputChange}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 bg-white"
-                        placeholder="9876543210"
-                        maxLength={10}
-                      />
-                      <p className="text-xs text-gray-500 mt-1">
-                        Enter 10-digit mobile number
-                      </p>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        House/Flat No., Building Name *
-                      </label>
-                      <input
-                        type="text"
-                        name="address"
-                        value={customerDetails.address}
-                        onChange={handleInputChange}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 bg-white"
-                        placeholder="e.g., Flat 101, Sunshine Apartments"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Area, Street, Sector, Village (Optional)
-                      </label>
-                      <input
-                        type="text"
-                        name="address2"
-                        value={customerDetails.address2 || ""}
-                        onChange={handleInputChange}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 bg-white"
-                        placeholder="e.g., Sector 15, MG Road"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Landmark (Optional)
-                      </label>
-                      <input
-                        type="text"
-                        name="landmark"
-                        value={customerDetails.landmark || ""}
-                        onChange={handleInputChange}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 bg-white"
-                        placeholder="e.g., Near City Hospital, Behind Metro Station"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          PIN Code *
-                        </label>
-                        <input
-                          type="text"
-                          name="zipCode"
-                          value={customerDetails.zipCode}
-                          onChange={handleInputChange}
-                          maxLength={6}
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 bg-white"
-                          placeholder="110001"
-                        />
-                        <p className="text-xs text-gray-500 mt-1">
-                          City and State will auto-fill
-                        </p>
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          City/District *
-                        </label>
-                        <input
-                          type="text"
-                          name="city"
-                          value={customerDetails.city}
-                          onChange={handleInputChange}
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 bg-white"
-                          placeholder="Mumbai"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          State *
-                        </label>
-                        <input
-                          type="text"
-                          name="state"
-                          value={customerDetails.state}
-                          onChange={handleInputChange}
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 bg-white"
-                          placeholder="Maharashtra"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </>
+          <section
+            aria-labelledby="address-heading"
+            className="rounded-xl border border-gray-200 bg-white p-4 sm:p-6"
+          >
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <h2
+                id="address-heading"
+                className="text-lg font-semibold text-gray-900"
+              >
+                Delivery address
+              </h2>
+              {showSavedAddresses ? (
+                <button
+                  type="button"
+                  onClick={handleAddNewAddress}
+                  className={`py-1 text-sm ${TEXT_ACTION}`}
+                >
+                  Add a new address
+                </button>
+              ) : (
+                isLoggedIn &&
+                savedAddresses.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleBackToSaved}
+                    className={`py-1 text-sm ${TEXT_ACTION}`}
+                  >
+                    Use a saved address
+                  </button>
+                )
               )}
             </div>
 
-            {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
-                {error}
-              </div>
-            )}
-          </div>
-
-          {/* Order Summary */}
-          <div className="lg:col-span-1">
-            <div className="bg-white rounded-lg shadow-sm p-6 sticky top-24">
-              <h2 className="text-xl font-semibold text-gray-900 mb-6">
-                Order Summary
-              </h2>
-
-              <div className="space-y-3 mb-6 max-h-60 overflow-y-auto">
-                {cart.map((item, index) => (
-                  <div key={index} className="flex justify-between text-sm">
-                    <span className="text-gray-600">
-                      {item.name} x {item.quantity}
+            {showSavedAddresses ? (
+              <div
+                role="radiogroup"
+                aria-labelledby="address-heading"
+                className="space-y-3"
+              >
+                {savedAddresses.map((address) => (
+                  <label
+                    key={address._id}
+                    className="flex cursor-pointer gap-3 rounded-lg border border-gray-300 p-4 transition-colors hover:border-gray-900 has-checked:border-gray-900 has-checked:ring-1 has-checked:ring-gray-900"
+                  >
+                    <input
+                      type="radio"
+                      name="savedAddress"
+                      checked={selectedAddressId === address._id}
+                      onChange={() => selectAddress(address)}
+                      className="mt-1 h-4 w-4 shrink-0 accent-gray-900"
+                    />
+                    <span className="min-w-0 text-sm leading-6 wrap-anywhere text-gray-600">
+                      <span className="block font-semibold text-gray-900">
+                        {address.name}
+                        <span className="ml-2 font-normal text-gray-500">
+                          {address.label}
+                          {address.isDefault && ", default"}
+                        </span>
+                      </span>
+                      <span className="block">
+                        {[address.address, address.address2, address.landmark]
+                          .filter(Boolean)
+                          .join(", ")}
+                      </span>
+                      <span className="block">
+                        {address.city}, {address.state} {address.zipCode}
+                      </span>
+                      <span className="block">{address.phone}</span>
                     </span>
-                    <span className="text-gray-900 font-medium">
-                      ₹{(item.price * item.quantity).toFixed(0)}
-                    </span>
-                  </div>
+                  </label>
                 ))}
               </div>
-
-              <div className="border-t pt-4 space-y-3 mb-6">
-                <div className="flex justify-between text-gray-600">
-                  <span>Subtotal</span>
-                  <span>₹{subtotal.toFixed(0)}</span>
-                </div>
-                {appliedPromo && discount > 0 && (
-                  <div className="flex justify-between text-green-600 font-medium">
-                    <span>Discount ({appliedPromo.code})</span>
-                    <span>-₹{discount.toFixed(0)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between text-gray-600">
-                  <span>Shipping</span>
-                  <span>
-                    {shipping === 0 ? "FREE" : `₹${shipping.toFixed(0)}`}
-                  </span>
-                </div>
-                <div className="flex justify-between text-gray-600">
-                  <span>GST (18%)</span>
-                  <span>₹{tax.toFixed(0)}</span>
-                </div>
-                <div className="border-t pt-3">
-                  <div className="flex justify-between text-lg font-bold text-gray-900">
-                    <span>Total</span>
-                    <span>₹{total.toFixed(0)}</span>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                onClick={handleProceedToPayment}
-                disabled={otpLoading}
-                className="w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 font-medium flex items-center justify-center space-x-2 disabled:bg-gray-400 disabled:cursor-not-allowed"
-              >
-                <Lock size={20} />
-                <span>
-                  {otpLoading
-                    ? "Processing..."
-                    : isLoggedIn
-                    ? "Proceed to Payment"
-                    : "Verify & Continue"}
-                </span>
-              </button>
-
-              <div className="mt-4 flex items-center justify-center space-x-2 text-sm text-gray-500">
-                <Lock size={16} />
-                <span>Secure checkout</span>
-              </div>
-            </div>
-          </div>
+            ) : (
+              <AddressFields
+                values={customerDetails}
+                onChange={updateDetails}
+              />
+            )}
+          </section>
         </div>
-      </div>
 
-      {/* OTP Modal */}
-      {showOtpModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-8 max-w-md w-full">
-            <h3 className="text-2xl font-bold text-gray-900 mb-4">
-              Verify Your Email
-            </h3>
-            <p className="text-gray-600 mb-6">
-              Enter the 6-digit OTP sent to {loginEmail}
+        <section
+          aria-labelledby="summary-heading"
+          className="rounded-xl border border-gray-200 bg-white p-4 sm:p-6 lg:sticky lg:top-24"
+        >
+          <h2
+            id="summary-heading"
+            className="text-lg font-semibold text-gray-900"
+          >
+            Order summary
+          </h2>
+          <OrderItems items={cart} />
+          <OrderTotals totals={totals} />
+
+          {error && !showOtpModal && (
+            <p role="alert" className={`mt-6 ${ERROR_BOX}`}>
+              {error}
             </p>
+          )}
+          <button
+            type="submit"
+            disabled={otpLoading}
+            className={`mt-6 w-full ${PRIMARY_BUTTON}`}
+          >
+            <Lock className="h-4 w-4" aria-hidden="true" />
+            {otpLoading ? "Please wait..." : "Continue to payment"}
+          </button>
+        </section>
+      </form>
 
+      {showOtpModal && (
+        <Dialog labelledBy="otp-heading" onClose={closeOtpModal}>
+          <form onSubmit={handleVerifyOtp} className="p-6 sm:p-8">
+            <h2 id="otp-heading" className="text-2xl font-bold tracking-tight">
+              Check your email
+            </h2>
+            <p className="mt-2 wrap-anywhere text-gray-600">
+              We sent a 6-digit code to{" "}
+              <span className="font-medium text-gray-900">{loginEmail}</span>.
+            </p>
+            <label htmlFor="otp" className={`mt-6 ${LABEL}`}>
+              6-digit code
+            </label>
             <input
+              id="otp"
               type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              autoFocus
               value={otp}
               onChange={(e) => {
                 setOtp(e.target.value.replace(/\D/g, "").slice(0, 6));
                 setError("");
               }}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-center text-2xl tracking-widest text-gray-900 bg-white mb-4"
-              placeholder="000000"
-              maxLength={6}
+              className={CODE_INPUT}
+              required
             />
-
             {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-2 rounded-lg mb-4 text-sm">
+              <p role="alert" className={`mt-4 ${ERROR_BOX}`}>
                 {error}
-              </div>
+              </p>
             )}
-
-            <div className="flex space-x-3">
+            <div className="mt-6 grid grid-cols-2 gap-3">
               <button
-                onClick={() => {
-                  setShowOtpModal(false);
-                  setOtp("");
-                  setError("");
-                }}
-                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium"
+                type="button"
+                onClick={closeOtpModal}
+                className={SECONDARY_BUTTON}
               >
                 Cancel
               </button>
               <button
-                onClick={handleVerifyOtp}
+                type="submit"
                 disabled={otpLoading || otp.length !== 6}
-                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium disabled:bg-gray-400 disabled:cursor-not-allowed"
+                className={PRIMARY_BUTTON}
               >
-                {otpLoading ? "Verifying..." : "Verify"}
+                {otpLoading ? "Please wait..." : "Continue"}
               </button>
             </div>
-
             <button
+              type="button"
               onClick={handleSendOtp}
               disabled={otpLoading}
-              className="w-full mt-4 text-blue-600 hover:text-blue-700 text-sm font-medium disabled:text-gray-400"
+              className={`mt-4 py-1 text-sm ${TEXT_ACTION}`}
             >
-              Resend OTP
+              Send a new code
             </button>
-          </div>
-        </div>
+          </form>
+        </Dialog>
       )}
     </main>
   );

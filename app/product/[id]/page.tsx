@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import connectDB from "@/lib/mongodb";
 import Product from "@/models/Product";
+import { getStoreProducts } from "@/lib/getStoreProducts";
+import { categorySlugs } from "@/lib/productCategories";
 import ProductDetailClient from "./ProductDetailClient";
 
 async function getProduct(id: string) {
@@ -29,33 +31,6 @@ async function getProduct(id: string) {
   }
 }
 
-async function getRelatedProducts(category: string, currentId: string) {
-  try {
-    await connectDB();
-    const products = await Product.find({
-      category,
-      _id: { $ne: currentId },
-    })
-      .limit(4)
-      .lean();
-
-    return products.map((product) => ({
-      ...product,
-      _id: product._id.toString(),
-      images:
-        product.images?.map((img: { public_id: string; url: string }) => ({
-          public_id: img.public_id,
-          url: img.url,
-        })) || [],
-      createdAt: product.createdAt.toISOString(),
-      updatedAt: product.updatedAt.toISOString(),
-    }));
-  } catch (error) {
-    console.error("Failed to fetch related products:", error);
-    return [];
-  }
-}
-
 export default async function ProductDetailPage({
   params,
 }: {
@@ -68,14 +43,12 @@ export default async function ProductDetailPage({
     notFound();
   }
 
-  const relatedProducts = await getRelatedProducts(product.category, id);
+  const relatedProducts = await getStoreProducts(
+    { category: { $in: categorySlugs(product.category) }, _id: { $ne: id } },
+    4
+  );
 
   return (
-    <main className="grow">
-      <ProductDetailClient
-        product={product}
-        relatedProducts={relatedProducts}
-      />
-    </main>
+    <ProductDetailClient product={product} relatedProducts={relatedProducts} />
   );
 }

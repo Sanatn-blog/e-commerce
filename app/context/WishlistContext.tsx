@@ -18,6 +18,8 @@ interface WishlistItem {
 
 interface WishlistContextType {
   wishlist: WishlistItem[];
+  // False until the saved wishlist has been read, when it is still empty
+  wishlistLoaded: boolean;
   addToWishlist: (item: WishlistItem) => void;
   removeFromWishlist: (id: string) => void;
   isInWishlist: (id: string) => boolean;
@@ -30,6 +32,7 @@ const WishlistContext = createContext<WishlistContextType | undefined>(
 
 export function WishlistProvider({ children }: { children: ReactNode }) {
   const [wishlist, setWishlist] = useState<WishlistItem[]>([]);
+  const [wishlistLoaded, setWishlistLoaded] = useState(false);
 
   // Load wishlist from localStorage on mount
   useEffect(() => {
@@ -37,12 +40,14 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     if (savedWishlist) {
       setWishlist(JSON.parse(savedWishlist));
     }
+    setWishlistLoaded(true);
   }, []);
 
   // Save wishlist to localStorage whenever it changes
   useEffect(() => {
+    if (!wishlistLoaded) return;
     localStorage.setItem("wishlist", JSON.stringify(wishlist));
-  }, [wishlist]);
+  }, [wishlist, wishlistLoaded]);
 
   const addToWishlist = (item: WishlistItem) => {
     setWishlist((prev) => {
@@ -66,6 +71,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     <WishlistContext.Provider
       value={{
         wishlist,
+        wishlistLoaded,
         addToWishlist,
         removeFromWishlist,
         isInWishlist,

@@ -60,7 +60,7 @@ const LINK = `text-sm text-gray-300 transition-colors hover:text-white ${FOCUS}`
 
 export default function Footer() {
   return (
-    <footer className="mt-auto bg-gray-900 text-gray-300">
+    <footer className="mt-auto bg-gray-900 text-gray-300 print:hidden">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid gap-10 py-12 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)] lg:gap-16 lg:py-16">
           <div>

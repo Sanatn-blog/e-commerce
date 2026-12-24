@@ -1,23 +1,16 @@
 import Link from "next/link";
+import { PRIMARY_BUTTON } from "@/app/components/formStyles";
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-      <div className="text-center">
-        <h1 className="text-6xl font-bold text-gray-900 mb-4">404</h1>
-        <h2 className="text-2xl font-semibold text-gray-700 mb-4">
-          Product Not Found
-        </h2>
-        <p className="text-gray-600 mb-8">
-          Sorry, we couldn't find the product you're looking for.
-        </p>
-        <Link
-          href="/"
-          className="inline-block bg-rose-600 text-white px-8 py-3 rounded-lg hover:bg-rose-700 transition font-medium"
-        >
-          Back to Home
-        </Link>
-      </div>
-    </div>
+    <main className="flex grow flex-col items-center justify-center px-4 py-20 text-center">
+      <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">
+        We couldn&apos;t find this product
+      </h1>
+      <p className="mt-2 text-gray-600">It may have been removed.</p>
+      <Link href="/products" className={`mt-6 ${PRIMARY_BUTTON}`}>
+        View all products
+      </Link>
+    </main>
   );
 }

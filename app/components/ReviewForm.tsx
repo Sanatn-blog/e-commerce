@@ -1,8 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { useAuth } from "@/app/context/AuthContext";
+import { Star } from "lucide-react";
+import {
+  ERROR_BOX,
+  INPUT,
+  LABEL,
+  PRIMARY_BUTTON,
+  SECONDARY_BUTTON,
+} from "./formStyles";
 
 interface ReviewFormProps {
   productId: string;
@@ -11,14 +17,15 @@ interface ReviewFormProps {
   onCancel: () => void;
 }
 
+const TITLE_MAX = 100;
+const COMMENT_MAX = 1000;
+
 export default function ReviewForm({
   productId,
   orderId,
   onSuccess,
   onCancel,
 }: ReviewFormProps) {
-  const { customer } = useAuth();
-  const router = useRouter();
   const [rating, setRating] = useState(0);
   const [hoveredRating, setHoveredRating] = useState(0);
   const [title, setTitle] = useState("");
@@ -28,36 +35,21 @@ export default function ReviewForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError("");
-
-    if (!customer) {
-      router.push("/login");
-      return;
-    }
-
-    if (rating === 0) {
-      setError("Please select a rating");
-      return;
-    }
-
     if (title.trim().length < 3) {
-      setError("Title must be at least 3 characters");
+      setError("The title needs at least 3 characters.");
       return;
     }
-
     if (comment.trim().length < 10) {
-      setError("Review must be at least 10 characters");
+      setError("The review needs at least 10 characters.");
       return;
     }
 
+    setError("");
     setIsSubmitting(true);
-
     try {
       const response = await fetch("/api/reviews", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           productId,
           orderId,
@@ -66,128 +58,111 @@ export default function ReviewForm({
           comment: comment.trim(),
         }),
       });
-
       const data = await response.json();
-
       if (!response.ok) {
-        throw new Error(data.error || "Failed to submit review");
+        throw new Error(data.error || "We couldn't save your review.");
       }
-
       onSuccess();
-    } catch (err: any) {
-      setError(err.message || "Failed to submit review");
+    } catch (err) {
+      setError((err as Error).message);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="bg-white rounded-lg border-2 border-rose-200 p-6">
-      <h3 className="text-xl font-bold text-gray-900 mb-4">Write a Review</h3>
+    <form
+      onSubmit={handleSubmit}
+      className="max-w-2xl space-y-5 rounded-xl border border-gray-200 bg-white p-4 sm:p-6"
+    >
+      <h3 className="text-lg font-semibold text-gray-900">Write a review</h3>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Rating */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Rating *
-          </label>
-          <div className="flex gap-2">
-            {[1, 2, 3, 4, 5].map((star) => (
-              <button
-                key={star}
-                type="button"
-                onClick={() => setRating(star)}
-                onMouseEnter={() => setHoveredRating(star)}
-                onMouseLeave={() => setHoveredRating(0)}
-                className="focus:outline-none transition-transform hover:scale-110"
-              >
-                <svg
-                  className={`w-8 h-8 ${
-                    star <= (hoveredRating || rating)
-                      ? "fill-yellow-400 text-yellow-400"
-                      : "fill-gray-300 text-gray-300"
-                  }`}
-                  viewBox="0 0 20 20"
-                >
-                  <path d="M10 15l-5.878 3.09 1.123-6.545L.489 6.91l6.572-.955L10 0l2.939 5.955 6.572.955-4.756 4.635 1.123 6.545z" />
-                </svg>
-              </button>
-            ))}
-          </div>
+      <fieldset>
+        <legend className={LABEL}>Rating</legend>
+        <div className="-ml-2 flex" onMouseLeave={() => setHoveredRating(0)}>
+          {[1, 2, 3, 4, 5].map((star) => (
+            <label
+              key={star}
+              onMouseEnter={() => setHoveredRating(star)}
+              className="cursor-pointer rounded p-2 has-focus-visible:outline-2 has-focus-visible:outline-rose-600"
+            >
+              <input
+                type="radio"
+                name="rating"
+                value={star}
+                checked={rating === star}
+                onChange={() => setRating(star)}
+                className="sr-only"
+                required
+              />
+              <span className="sr-only">
+                {star} {star === 1 ? "star" : "stars"}
+              </span>
+              <Star
+                className={`h-7 w-7 ${
+                  star <= (hoveredRating || rating)
+                    ? "fill-amber-400 text-amber-400"
+                    : "fill-gray-200 text-gray-300"
+                }`}
+                aria-hidden="true"
+              />
+            </label>
+          ))}
         </div>
+      </fieldset>
 
-        {/* Title */}
-        <div>
-          <label
-            htmlFor="title"
-            className="block text-sm font-medium text-gray-700 mb-2"
-          >
-            Review Title *
-          </label>
-          <input
-            type="text"
-            id="title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            maxLength={100}
-            placeholder="Sum up your experience"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-rose-500 focus:border-transparent"
-            required
-          />
-          <p className="text-xs text-gray-500 mt-1">
-            {title.length}/100 characters
-          </p>
-        </div>
+      <div>
+        <label htmlFor="review-title" className={LABEL}>
+          Title
+        </label>
+        <input
+          type="text"
+          id="review-title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          maxLength={TITLE_MAX}
+          className={INPUT}
+          required
+        />
+      </div>
 
-        {/* Comment */}
-        <div>
-          <label
-            htmlFor="comment"
-            className="block text-sm font-medium text-gray-700 mb-2"
-          >
-            Your Review *
-          </label>
-          <textarea
-            id="comment"
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            maxLength={1000}
-            rows={5}
-            placeholder="Share your thoughts about this product..."
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-rose-500 focus:border-transparent resize-none"
-            required
-          />
-          <p className="text-xs text-gray-500 mt-1">
-            {comment.length}/1000 characters
-          </p>
-        </div>
+      <div>
+        <label htmlFor="review-comment" className={LABEL}>
+          Review
+        </label>
+        <textarea
+          id="review-comment"
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+          maxLength={COMMENT_MAX}
+          rows={5}
+          className={`${INPUT} py-3`}
+          required
+        />
+        <p className="mt-1 text-sm text-gray-500 tabular-nums">
+          {comment.length}/{COMMENT_MAX}
+        </p>
+      </div>
 
-        {/* Error Message */}
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
-            {error}
-          </div>
-        )}
+      {error && (
+        <p role="alert" className={ERROR_BOX}>
+          {error}
+        </p>
+      )}
 
-        {/* Buttons */}
-        <div className="flex gap-3">
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="flex-1 bg-rose-600 text-white py-3 rounded-lg font-semibold hover:bg-rose-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition"
-          >
-            {isSubmitting ? "Submitting..." : "Submit Review"}
-          </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={isSubmitting}
-            className="px-6 py-3 border-2 border-gray-300 text-gray-700 rounded-lg font-semibold hover:border-gray-400 disabled:opacity-50 transition"
-          >
-            Cancel
-          </button>
-        </div>
-      </form>
-    </div>
+      <div className="flex gap-3">
+        <button type="submit" disabled={isSubmitting} className={PRIMARY_BUTTON}>
+          {isSubmitting ? "Saving..." : "Submit review"}
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={isSubmitting}
+          className={SECONDARY_BUTTON}
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }
