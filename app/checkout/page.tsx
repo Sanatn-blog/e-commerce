@@ -226,6 +226,9 @@ export default function CheckoutPage() {
     return true;
   };
 
+  // Customers sign in with their email, stored in lowercase
+  const loginEmail = customerDetails.email.trim().toLowerCase();
+
   const handleSendOtp = async () => {
     if (!validateForm()) return;
 
@@ -236,7 +239,7 @@ export default function CheckoutPage() {
       const res = await fetch("/api/auth/send-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: customerDetails.phone }),
+        body: JSON.stringify({ email: loginEmail }),
       });
 
       const data = await res.json();
@@ -267,6 +270,7 @@ export default function CheckoutPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          email: loginEmail,
           phone: customerDetails.phone,
           otp,
           name: customerDetails.name,
@@ -288,7 +292,6 @@ export default function CheckoutPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: customerDetails.email,
           address: customerDetails.address,
           address2: customerDetails.address2,
           city: customerDetails.city,
@@ -380,7 +383,6 @@ export default function CheckoutPage() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            email: customerDetails.email,
             address: customerDetails.address,
             address2: customerDetails.address2,
             city: customerDetails.city,
@@ -796,10 +798,10 @@ export default function CheckoutPage() {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg p-8 max-w-md w-full">
             <h3 className="text-2xl font-bold text-gray-900 mb-4">
-              Verify Phone Number
+              Verify Your Email
             </h3>
             <p className="text-gray-600 mb-6">
-              Enter the 6-digit OTP sent to {customerDetails.phone}
+              Enter the 6-digit OTP sent to {loginEmail}
             </p>
 
             <input

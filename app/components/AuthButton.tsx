@@ -135,7 +135,7 @@ export default function AuthButton({
       <p className="truncate text-sm font-semibold text-gray-900">
         {customer.name || "My Account"}
       </p>
-      <p className="truncate text-xs text-gray-500">{customer.phone}</p>
+      <p className="truncate text-xs text-gray-500">{customer.email}</p>
     </div>
   );
 
