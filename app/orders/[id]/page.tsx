@@ -492,7 +492,7 @@ export default function OrderDetailsPage() {
 
             {/* Order Summary */}
             <div className="lg:col-span-1">
-              <div className="bg-white rounded-lg shadow-sm p-6 sticky top-4 print-section">
+              <div className="bg-white rounded-lg shadow-sm p-6 sticky top-24 print-section">
                 <h2 className="text-xl font-semibold text-gray-900 mb-4">
                   Order Summary
                 </h2>

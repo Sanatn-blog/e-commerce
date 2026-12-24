@@ -135,6 +135,11 @@ body {
   animation: shimmer 2s infinite;
 }
 
+/* Stop the page scrolling behind an open modal dialog */
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+
 /* Print Styles */
 @media print {
   /* Hide navbar and footer when printing */
