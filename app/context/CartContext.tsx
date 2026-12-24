@@ -22,6 +22,8 @@ interface CartItem {
 
 interface CartContextType {
   cart: CartItem[];
+  // False until the saved cart has been read, when `cart` is still empty
+  cartLoaded: boolean;
   addToCart: (item: Omit<CartItem, "quantity">, quantity?: number) => void;
   removeFromCart: (id: string, size?: string, color?: string) => void;
   updateQuantity: (
@@ -42,6 +44,7 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartLoaded, setCartLoaded] = useState(false);
   const [appliedPromo, setAppliedPromo] = useState<PromoRules | null>(null);
 
   // Load cart from localStorage on mount
@@ -58,21 +61,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setAppliedPromo(promo);
       }
     }
+    setCartLoaded(true);
   }, []);
 
   // Save cart to localStorage whenever it changes
   useEffect(() => {
+    if (!cartLoaded) return;
     localStorage.setItem("cart", JSON.stringify(cart));
-  }, [cart]);
+  }, [cart, cartLoaded]);
 
   // Save promo to localStorage whenever it changes
   useEffect(() => {
+    if (!cartLoaded) return;
     if (appliedPromo) {
       localStorage.setItem("appliedPromo", JSON.stringify(appliedPromo));
     } else {
       localStorage.removeItem("appliedPromo");
     }
-  }, [appliedPromo]);
+  }, [appliedPromo, cartLoaded]);
 
   const addToCart = (
     item: Omit<CartItem, "quantity">,
@@ -145,6 +151,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     <CartContext.Provider
       value={{
         cart,
+        cartLoaded,
         addToCart,
         removeFromCart,
         updateQuantity,

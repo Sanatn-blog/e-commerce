@@ -54,3 +54,11 @@ export async function claimPromoUse(code: string, session: ClientSession) {
 export async function addPromoUse(code: string, session: ClientSession) {
   await PromoCode.updateOne({ code }, { $inc: { usedCount: 1 } }, { session });
 }
+
+export async function returnPromoUse(code: string, session: ClientSession) {
+  await PromoCode.updateOne(
+    { code, usedCount: { $gt: 0 } },
+    { $inc: { usedCount: -1 } },
+    { session }
+  );
+}

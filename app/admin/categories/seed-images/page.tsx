@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import AdminSidebar from "../../components/AdminSidebar";
-import AdminHeader from "../../components/AdminHeader";
-import toast, { Toaster } from "react-hot-toast";
+import { PANEL, PageHeader, PRIMARY_BUTTON } from "../../components/ui";
+import toast from "react-hot-toast";
 
 export default function SeedImagesPage() {
   const [loading, setLoading] = useState(false);
@@ -71,16 +70,9 @@ export default function SeedImagesPage() {
   };
 
   return (
-    <div className="flex h-screen bg-gray-100">
-      <Toaster position="top-right" />
-      <AdminSidebar />
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <AdminHeader />
-        <main className="flex-1 overflow-y-auto p-6">
-          <h1 className="text-3xl font-bold text-gray-900 mb-6">
-            Seed Category Images
-          </h1>
-          <div className="bg-white rounded-lg shadow p-6">
+    <>
+      <PageHeader title="Seed category images" />
+          <div className={`${PANEL} p-5`}>
             <p className="text-gray-600 mb-4">
               This utility will add placeholder images to categories that
               don&apos;t have images yet.
@@ -88,7 +80,7 @@ export default function SeedImagesPage() {
             <p className="text-gray-600 mb-6">
               The following categories will be updated:
             </p>
-            <ul className="list-disc list-inside mb-6 text-gray-700">
+            <ul className="mb-6 list-inside list-disc break-all text-gray-700">
               {Object.keys(categoryImages).map((slug) => (
                 <li key={slug} className="mb-2">
                   <strong>{slug}</strong>: {categoryImages[slug]}
@@ -98,13 +90,11 @@ export default function SeedImagesPage() {
             <button
               onClick={seedImages}
               disabled={loading}
-              className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className={PRIMARY_BUTTON}
             >
               {loading ? "Adding Images..." : "Add Images to Categories"}
             </button>
           </div>
-        </main>
-      </div>
-    </div>
+    </>
   );
 }

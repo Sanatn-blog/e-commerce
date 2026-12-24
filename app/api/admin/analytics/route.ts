@@ -18,11 +18,15 @@ export async function GET() {
     const customers = await Customer.find({}).lean();
     const products = await Product.find({}).lean();
 
+    // Cancelled orders bring in no money, so they count as orders but not as
+    // sales
+    const sales = orders.filter((order) => order.status !== "cancelled");
+
     // Calculate total revenue
-    const totalRevenue = orders.reduce((sum, order) => sum + order.total, 0);
+    const totalRevenue = sales.reduce((sum, order) => sum + order.total, 0);
 
     // Calculate revenue by status
-    const completedOrders = orders.filter((o) => o.status === "Delivered");
+    const completedOrders = orders.filter((o) => o.status === "delivered");
     const completedRevenue = completedOrders.reduce(
       (sum, order) => sum + order.total,
       0
@@ -30,8 +34,10 @@ export async function GET() {
 
     // Monthly revenue (last 12 months)
     const monthlyRevenue = Array.from({ length: 12 }, (_, i) => {
-      const date = new Date();
-      date.setMonth(date.getMonth() - i);
+      // Count back from the 1st. From the 31st, "one month ago" can be a date
+      // that doesn't exist, which rolls over into the wrong month
+      const now = new Date();
+      const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const month = date.toLocaleString("default", { month: "short" });
       const year = date.getFullYear();
 
@@ -45,7 +51,9 @@ export async function GET() {
 
       return {
         month: `${month} ${year}`,
-        revenue: monthOrders.reduce((sum, order) => sum + order.total, 0),
+        revenue: monthOrders
+          .filter((order) => order.status !== "cancelled")
+          .reduce((sum, order) => sum + order.total, 0),
         orders: monthOrders.length,
       };
     }).reverse();
@@ -57,7 +65,7 @@ export async function GET() {
     }, {} as Record<string, number>);
 
     // Top selling products
-    const productSales = orders
+    const productSales = sales
       .flatMap((order) => order.items)
       .reduce((acc, item) => {
         const key = item.productId;
@@ -89,7 +97,7 @@ export async function GET() {
     }).length;
 
     // Average order value
-    const avgOrderValue = orders.length > 0 ? totalRevenue / orders.length : 0;
+    const avgOrderValue = sales.length > 0 ? totalRevenue / sales.length : 0;
 
     return NextResponse.json({
       overview: {

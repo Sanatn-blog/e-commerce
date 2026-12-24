@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import connectDB from "@/lib/mongodb";
-import Order, { type IOrder } from "@/models/Order";
+import Order, { ORDER_STATUSES, type IOrder } from "@/models/Order";
 import Customer from "@/models/Customer";
 import { notifyOrderDelivered } from "@/lib/notificationHelper";
 import { OrderError } from "@/lib/orderError";
 import { returnStock, takeStock } from "@/lib/stock";
+import { addPromoUse, returnPromoUse } from "@/lib/promoCodes";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const session = await getSession();
     if (!session) {
@@ -17,7 +18,12 @@ export async function GET() {
     await connectDB();
 
     // Fetch all orders sorted by creation date (newest first)
-    const orders = await Order.find({}).sort({ createdAt: -1 }).lean();
+    // ?limit=6 returns only the latest six; without it, all of them
+    const limit = Number(req.nextUrl.searchParams.get("limit")) || 0;
+    const orders = await Order.find({})
+      .sort({ createdAt: -1 })
+      .limit(Math.max(0, Math.floor(limit)))
+      .lean();
 
     // Fetch customer details for each order
     const ordersWithCustomers = await Promise.all(
@@ -77,10 +83,17 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
+    if (!ORDER_STATUSES.includes(status)) {
+      return NextResponse.json(
+        { error: "Invalid order status" },
+        { status: 400 }
+      );
+    }
+
     const db = await connectDB();
 
-    // Cancelling puts the items back in stock, and undoing a cancellation
-    // takes them out again. Saved together with the status or not at all.
+    // Cancelling puts the items back in stock and gives back the promo code
+    // use, and undoing a cancellation takes them again. Saved together with the status or not at all.
     await db.connection.transaction(async (session) => {
       const previous: IOrder | null = await Order.findByIdAndUpdate(
         orderId,
@@ -100,6 +113,13 @@ export async function PATCH(req: NextRequest) {
         } else {
           await takeStock({ productId, name, quantity: stockTaken }, session);
         }
+      }
+
+      if (previous.promoCode) {
+        // The customer already has this discount, so restoring the order
+        // counts the use even if the code has reached its limit since.
+        const updatePromo = isCancelled ? returnPromoUse : addPromoUse;
+        await updatePromo(previous.promoCode, session);
       }
     });
 

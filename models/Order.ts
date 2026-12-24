@@ -1,5 +1,15 @@
 import mongoose, { Schema, Document } from "mongoose";
 
+export const ORDER_STATUSES = [
+  "pending",
+  "processing",
+  "shipped",
+  "delivered",
+  "cancelled",
+] as const;
+
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
 export interface IOrderItem {
   productId: string;
   name: string;
@@ -34,7 +44,7 @@ export interface IOrder extends Document {
   shipping: number;
   tax: number;
   total: number;
-  status: "pending" | "processing" | "shipped" | "delivered" | "cancelled";
+  status: OrderStatus;
   shippingAddress: IShippingAddress;
   paymentMethod: string;
   paymentStatus: "pending" | "paid" | "failed" | "refunded";
@@ -96,7 +106,7 @@ const OrderSchema: Schema = new Schema(
     },
     status: {
       type: String,
-      enum: ["pending", "processing", "shipped", "delivered", "cancelled"],
+      enum: ORDER_STATUSES,
       default: "pending",
     },
     shippingAddress: {

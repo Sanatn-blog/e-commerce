@@ -1,284 +1,306 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import AdminSidebar from "../components/AdminSidebar";
-import AdminHeader from "../components/AdminHeader";
+import { useEffect, useState } from "react";
+import { ArrowLeft, Mail, Trash2 } from "lucide-react";
+import toast from "react-hot-toast";
+import { refreshAdminCounts } from "../components/AdminSidebar";
 import CustomAlert from "../components/CustomAlert";
+import {
+  Badge,
+  DELETE_ICON_BUTTON,
+  EmptyState,
+  FILTER_SELECT,
+  ICON_BUTTON,
+  LoadError,
+  Loading,
+  PANEL,
+  PRIMARY_BUTTON,
+  PageHeader,
+  formatDate,
+  formatDateTime,
+  type BadgeTone,
+} from "../components/ui";
 import { useCustomAlert } from "../hooks/useCustomAlert";
 
-interface Contact {
+type Status = "new" | "read" | "replied";
+
+interface Message {
   _id: string;
   name: string;
   email: string;
   subject: string;
   message: string;
-  status: "new" | "read" | "replied";
+  status: Status;
   createdAt: string;
-  updatedAt: string;
 }
 
-export default function AdminContactsPage() {
-  const [contacts, setContacts] = useState<Contact[]>([]);
+const STATUSES: Status[] = ["new", "read", "replied"];
+const FILTERS = ["all", ...STATUSES] as const;
+const TONES: Record<Status, BadgeTone> = {
+  new: "blue",
+  read: "gray",
+  replied: "green",
+};
+
+export default function MessagesPage() {
+  const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<string>("all");
-  const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
-  const { isOpen, config, showConfirm, closeAlert, handleConfirm } = useCustomAlert();
+  const [failed, setFailed] = useState(false);
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { isOpen, config, showConfirm, closeAlert, handleConfirm } =
+    useCustomAlert();
 
-  useEffect(() => {
-    fetchContacts();
-  }, [filter]);
-
-  const fetchContacts = async () => {
+  const fetchMessages = async () => {
     try {
-      setLoading(true);
-      const url =
-        filter === "all"
-          ? "/api/admin/contacts"
-          : `/api/admin/contacts?status=${filter}`;
-      const res = await fetch(url);
-      const data = await res.json();
-      setContacts(data.contacts || []);
+      const response = await fetch("/api/admin/contacts");
+      if (!response.ok) throw new Error(`Status ${response.status}`);
+      setMessages((await response.json()).contacts);
+      setFailed(false);
     } catch (error) {
-      console.error("Error fetching contacts:", error);
+      console.error("Error fetching messages:", error);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
   };
 
-  const updateStatus = async (id: string, status: string) => {
+  useEffect(() => {
+    fetchMessages();
+  }, []);
+
+  const updateStatus = async (id: string, status: Status) => {
     try {
-      const res = await fetch(`/api/admin/contacts/${id}`, {
+      const response = await fetch(`/api/admin/contacts/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
-
-      if (res.ok) {
-        fetchContacts();
-        if (selectedContact?._id === id) {
-          setSelectedContact({ ...selectedContact, status } as Contact);
-        }
-      }
+      if (!response.ok) throw new Error(`Status ${response.status}`);
+      setMessages((prev) =>
+        prev.map((m) => (m._id === id ? { ...m, status } : m))
+      );
+      refreshAdminCounts();
     } catch (error) {
-      console.error("Error updating contact:", error);
+      console.error("Error updating message:", error);
+      toast.error("Could not update the message");
     }
   };
 
-  const deleteContact = async (id: string) => {
+  const deleteMessage = async (id: string) => {
+    try {
+      const response = await fetch(`/api/admin/contacts/${id}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) throw new Error(`Status ${response.status}`);
+      setMessages((prev) => prev.filter((m) => m._id !== id));
+      setSelectedId(null);
+      toast.success("Message deleted");
+      refreshAdminCounts();
+    } catch (error) {
+      console.error("Error deleting message:", error);
+      toast.error("Could not delete the message");
+    }
+  };
+
+  const openMessage = (message: Message) => {
+    setSelectedId(message._id);
+    if (message.status === "new") updateStatus(message._id, "read");
+  };
+
+  const confirmDelete = (message: Message) =>
     showConfirm(
       {
-        title: "Delete Contact",
-        message: "Are you sure you want to delete this contact? This action cannot be undone.",
+        title: "Delete this message?",
+        message: `The message from ${message.name} will be removed. This can't be undone.`,
         confirmText: "Delete",
-        cancelText: "Cancel",
       },
-      async () => {
-        try {
-          const res = await fetch(`/api/admin/contacts/${id}`, {
-            method: "DELETE",
-          });
-
-          if (res.ok) {
-            fetchContacts();
-            if (selectedContact?._id === id) {
-              setSelectedContact(null);
-            }
-          }
-        } catch (error) {
-          console.error("Error deleting contact:", error);
-        }
-      }
+      () => deleteMessage(message._id)
     );
-  };
 
-  const getStatusBadge = (status: string) => {
-    const styles = {
-      new: "bg-blue-100 text-blue-800",
-      read: "bg-yellow-100 text-yellow-800",
-      replied: "bg-green-100 text-green-800",
-    };
-    return styles[status as keyof typeof styles] || styles.new;
-  };
+  const visible = messages.filter(
+    (m) => filter === "all" || m.status === filter
+  );
+  const selected = messages.find((m) => m._id === selectedId);
 
   return (
     <>
+      <PageHeader
+        title="Messages"
+        description="Sent by customers from your contact page."
+      />
       <CustomAlert
+        {...config}
         isOpen={isOpen}
         onClose={closeAlert}
         onConfirm={handleConfirm}
-        title={config.title}
-        message={config.message}
-        type={config.type}
-        confirmText={config.confirmText}
-        cancelText={config.cancelText}
       />
-      <div className="flex h-screen bg-gray-100">
-        <AdminSidebar />
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <AdminHeader />
-          <main className="flex-1 overflow-y-auto p-6">
-            <div className="mb-6">
-              <h1 className="text-3xl font-bold text-gray-900">
-                Contact Messages
-              </h1>
-            </div>
 
-            {/* Filter Tabs */}
-            <div className="mb-6 flex gap-2">
-              {["all", "new", "read", "replied"].map((status) => (
-                <button
-                  key={status}
-                  onClick={() => setFilter(status)}
-                  className={`px-4 py-2 rounded-md capitalize ${filter === status
-                    ? "bg-blue-600 text-white"
-                    : "bg-white text-gray-700 hover:bg-gray-100"
-                    }`}
-                >
-                  {status}
-                </button>
-              ))}
-            </div>
-
-            {loading ? (
-              <div className="text-center py-12">
-                <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-              </div>
-            ) : (
-              <div className="grid md:grid-cols-2 gap-6">
-                {/* Contact List */}
-                <div className="bg-white rounded-lg shadow-md p-6">
-                  <h2 className="text-gray-900 text-xl font-semibold mb-4">
-                    Messages ({contacts.length})
-                  </h2>
-                  <div className="space-y-3 max-h-[600px] overflow-y-auto">
-                    {contacts.length === 0 ? (
-                      <p className="text-gray-500 text-center py-8">
-                        No messages found
-                      </p>
-                    ) : (
-                      contacts.map((contact) => (
-                        <div
-                          key={contact._id}
-                          onClick={() => setSelectedContact(contact)}
-                          className={`p-4 border rounded-lg cursor-pointer hover:bg-gray-50 ${selectedContact?._id === contact._id
-                            ? "border-blue-500 bg-blue-50"
-                            : "border-gray-200"
-                            }`}
-                        >
-                          <div className="flex justify-between items-start mb-2">
-                            <h3 className="font-semibold text-gray-900">
-                              {contact.name}
-                            </h3>
-                            <span
-                              className={`px-2 py-1 text-xs rounded-full ${getStatusBadge(
-                                contact.status
-                              )}`}
-                            >
-                              {contact.status}
-                            </span>
-                          </div>
-                          <p className="text-sm text-gray-600 mb-1">
-                            {contact.email}
-                          </p>
-                          <p className="text-sm font-medium text-gray-800 mb-1">
-                            {contact.subject}
-                          </p>
-                          <p className="text-xs text-gray-500">
-                            {new Date(contact.createdAt).toLocaleString()}
-                          </p>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-
-                {/* Contact Details */}
-                <div className="bg-white rounded-lg shadow-md p-6">
-                  {selectedContact ? (
-                    <div>
-                      <div className="flex justify-between items-start mb-4">
-                        <h2 className=" text-gray-950 text-xl font-semibold">
-                          Message Details
-                        </h2>
-                        <button
-                          onClick={() => deleteContact(selectedContact._id)}
-                          className="text-red-600 hover:text-red-700"
-                        >
-                          Delete
-                        </button>
-                      </div>
-
-                      <div className="space-y-4">
-                        <div>
-                          <label className="text-sm font-medium text-gray-700">
-                            Name
-                          </label>
-                          <p className="text-gray-900">{selectedContact.name}</p>
-                        </div>
-
-                        <div>
-                          <label className="text-sm font-medium text-gray-700">
-                            Email
-                          </label>
-                          <p className="text-gray-900">{selectedContact.email}</p>
-                        </div>
-
-                        <div>
-                          <label className="text-sm font-medium text-gray-700">
-                            Subject
-                          </label>
-                          <p className="text-gray-900">
-                            {selectedContact.subject}
-                          </p>
-                        </div>
-
-                        <div>
-                          <label className="text-sm font-medium text-gray-700">
-                            Message
-                          </label>
-                          <p className="text-gray-900 whitespace-pre-wrap">
-                            {selectedContact.message}
-                          </p>
-                        </div>
-
-                        <div>
-                          <label className="text-sm font-medium text-gray-700">
-                            Status
-                          </label>
-                          <select
-                            value={selectedContact.status}
-                            onChange={(e) =>
-                              updateStatus(selectedContact._id, e.target.value)
-                            }
-                            className="text-gray-950 mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md"
-                          >
-                            <option value="new">New</option>
-                            <option value="read">Read</option>
-                            <option value="replied">Replied</option>
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="text-sm font-medium text-gray-700">
-                            Received
-                          </label>
-                          <p className="text-gray-900">
-                            {new Date(selectedContact.createdAt).toLocaleString()}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="text-center py-12 text-gray-500">
-                      Select a message to view details
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </main>
+      {loading || failed || messages.length === 0 ? (
+        <div className={PANEL}>
+          {loading ? (
+            <Loading label="Loading messages" />
+          ) : failed ? (
+            <LoadError
+              message="Could not load messages."
+              onRetry={() => {
+                setLoading(true);
+                fetchMessages();
+              }}
+            />
+          ) : (
+            <EmptyState
+              title="No messages yet"
+              hint="Messages from your contact page appear here."
+            />
+          )}
         </div>
-      </div>
+      ) : (
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          {/* Small screens show either the list or the open message */}
+          <div className={`${PANEL} ${selected ? "max-lg:hidden" : ""}`}>
+            <div
+              role="group"
+              aria-label="Filter messages"
+              className="flex gap-1 overflow-x-auto border-b border-gray-200 p-2"
+            >
+              {FILTERS.map((status) => {
+                const count =
+                  status === "all"
+                    ? messages.length
+                    : messages.filter((m) => m.status === status).length;
+                return (
+                  <button
+                    key={status}
+                    type="button"
+                    aria-pressed={filter === status}
+                    onClick={() => setFilter(status)}
+                    className={`h-10 rounded-lg px-3 text-sm font-medium whitespace-nowrap capitalize transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-rose-600 ${
+                      filter === status
+                        ? "bg-rose-50 text-rose-700"
+                        : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                    }`}
+                  >
+                    {status}{" "}
+                    <span className="font-normal tabular-nums">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {visible.length === 0 ? (
+              <EmptyState title={`No ${filter} messages`} />
+            ) : (
+              <ul className="divide-y divide-gray-100 lg:max-h-[65vh] lg:overflow-y-auto">
+                {visible.map((message) => (
+                  <li key={message._id}>
+                    <button
+                      type="button"
+                      aria-current={message._id === selectedId}
+                      onClick={() => openMessage(message)}
+                      className={`block w-full px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-rose-600 ${
+                        message._id === selectedId
+                          ? "bg-rose-50"
+                          : "hover:bg-gray-50"
+                      }`}
+                    >
+                      <span className="flex items-center justify-between gap-3">
+                        <span
+                          className={`truncate text-sm text-gray-900 ${
+                            message.status === "new"
+                              ? "font-semibold"
+                              : "font-medium"
+                          }`}
+                        >
+                          {message.name}
+                        </span>
+                        <span className="shrink-0 text-xs text-gray-600">
+                          {formatDate(message.createdAt)}
+                        </span>
+                      </span>
+                      <span className="mt-1 flex items-center justify-between gap-3">
+                        <span className="truncate text-sm text-gray-600">
+                          {message.subject}
+                        </span>
+                        <span className="shrink-0 capitalize">
+                          <Badge tone={TONES[message.status]}>
+                            {message.status}
+                          </Badge>
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className={`${PANEL} ${selected ? "" : "max-lg:hidden"}`}>
+            {selected ? (
+              <article>
+                <div className="flex items-center gap-2 border-b border-gray-200 py-2 pr-2 pl-5 max-lg:pl-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(null)}
+                    aria-label="Back to messages"
+                    className={`${ICON_BUTTON} lg:hidden`}
+                  >
+                    <ArrowLeft size={20} />
+                  </button>
+                  <h2 className="min-w-0 flex-1 text-base font-semibold break-words">
+                    {selected.subject}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => confirmDelete(selected)}
+                    aria-label="Delete message"
+                    title="Delete"
+                    className={DELETE_ICON_BUTTON}
+                  >
+                    <Trash2 size={18} />
+                  </button>
+                </div>
+                <div className="p-5 text-sm">
+                  <p className="font-medium text-gray-900">{selected.name}</p>
+                  <p className="break-all text-gray-600">{selected.email}</p>
+                  <p className="text-gray-600">
+                    {formatDateTime(selected.createdAt)}
+                  </p>
+                  <p className="mt-5 max-w-prose leading-relaxed break-words whitespace-pre-wrap text-gray-900">
+                    {selected.message}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 p-4 sm:px-5">
+                  <label className="flex items-center gap-2 text-sm text-gray-700">
+                    Status
+                    <select
+                      value={selected.status}
+                      onChange={(e) =>
+                        updateStatus(selected._id, e.target.value as Status)
+                      }
+                      className={`${FILTER_SELECT} capitalize`}
+                    >
+                      {STATUSES.map((status) => (
+                        <option key={status} value={status}>
+                          {status}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <a
+                    href={`mailto:${encodeURIComponent(selected.email)}?subject=${encodeURIComponent(`Re: ${selected.subject}`)}`}
+                    className={PRIMARY_BUTTON}
+                  >
+                    <Mail size={16} />
+                    Reply by email
+                  </a>
+                </div>
+              </article>
+            ) : (
+              <EmptyState title="Select a message to read it" />
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 }

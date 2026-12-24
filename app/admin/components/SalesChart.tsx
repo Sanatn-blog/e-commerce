@@ -1,141 +1,140 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { TrendingUp, TrendingDown } from "lucide-react";
+import { useState } from "react";
+import { formatCurrency } from "@/lib/currency";
+import Card from "./Card";
 
-interface MonthlyData {
+export interface MonthlyData {
   month: string;
   revenue: number;
   orders: number;
 }
 
-export default function SalesChart() {
-  const [data, setData] = useState<MonthlyData[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [view, setView] = useState<"revenue" | "orders">("revenue");
+type View = "revenue" | "orders";
 
-  useEffect(() => {
-    const fetchAnalytics = async () => {
-      try {
-        const response = await fetch("/api/admin/analytics");
-        if (response.ok) {
-          const analytics = await response.json();
-          setData(analytics.monthlyRevenue.slice(-6)); // Last 6 months
-        }
-      } catch (error) {
-        console.error("Failed to fetch analytics:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
+const formatOrders = (count: number) =>
+  `${count.toLocaleString("en-IN")} ${count === 1 ? "order" : "orders"}`;
 
-    fetchAnalytics();
-  }, []);
+// Short axis labels: ₹500, ₹2k, ₹1.5L, ₹3Cr
+const formatShort = (value: number) => {
+  const units: [number, string][] = [
+    [1e7, "Cr"],
+    [1e5, "L"],
+    [1e3, "k"],
+  ];
+  const unit = units.find(([size]) => value >= size);
+  return unit ? `${+(value / unit[0]).toFixed(2)}${unit[1]}` : String(value);
+};
 
-  if (loading) {
-    return (
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-        <div className="animate-pulse">
-          <div className="h-6 bg-gray-200 rounded w-1/3 mb-4"></div>
-          <div className="h-64 bg-gray-200 rounded"></div>
-        </div>
-      </div>
-    );
-  }
+// A round step that splits the axis into at most four parts
+const axisStep = (max: number) => {
+  const rough = Math.max(max / 4, 1);
+  const power = 10 ** Math.floor(Math.log10(rough));
+  return [1, 2, 5, 10].map((n) => n * power).find((step) => step >= rough)!;
+};
 
-  const values = data.map((d) => (view === "revenue" ? d.revenue : d.orders));
-  const maxValue = Math.max(...values, 1);
+export default function SalesChart({ data }: { data: MonthlyData[] }) {
+  const [view, setView] = useState<View>("revenue");
 
-  // Calculate trend
-  const firstHalf = values.slice(0, 3).reduce((a, b) => a + b, 0) / 3;
-  const secondHalf = values.slice(3).reduce((a, b) => a + b, 0) / 3;
-  const trend = secondHalf > firstHalf ? "up" : "down";
-  const trendPercent =
-    firstHalf > 0
-      ? (((secondHalf - firstHalf) / firstHalf) * 100).toFixed(1)
-      : "0";
+  const max = Math.max(...data.map((item) => item[view]));
+  const step = axisStep(max);
+  const top = Math.max(Math.ceil(max / step), 1) * step;
+  const ticks = Array.from(
+    { length: Math.round(top / step) + 1 },
+    (_, i) => i * step
+  );
+  const format = view === "revenue" ? formatCurrency : formatOrders;
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900">Sales Overview</h2>
-          <div className="flex items-center gap-2 mt-1">
-            {trend === "up" ? (
-              <TrendingUp className="w-4 h-4 text-green-600" />
-            ) : (
-              <TrendingDown className="w-4 h-4 text-red-600" />
-            )}
-            <span
-              className={`text-sm font-medium ${
-                trend === "up" ? "text-green-600" : "text-red-600"
+    <Card
+      title="Sales"
+      description={`Last ${data.length} months`}
+      className="lg:col-span-2"
+      action={
+        <div
+          role="group"
+          aria-label="Show sales by"
+          className="flex rounded-lg bg-gray-100 p-1"
+        >
+          {(["revenue", "orders"] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={view === option}
+              onClick={() => setView(option)}
+              className={`min-h-9 rounded-md px-3 text-sm font-medium capitalize transition-colors focus-visible:outline-2 focus-visible:outline-rose-600 sm:min-h-7 ${
+                view === option
+                  ? "bg-white text-gray-900 shadow-sm"
+                  : "text-gray-600 hover:text-gray-900"
               }`}
             >
-              {trend === "up" ? "+" : ""}
-              {trendPercent}% vs previous period
-            </span>
+              {option}
+            </button>
+          ))}
+        </div>
+      }
+    >
+      {max === 0 ? (
+        <p className="flex h-64 items-center justify-center text-sm text-gray-500">
+          No sales in the last {data.length} months
+        </p>
+      ) : (
+        <div className="relative h-64 pt-8 pb-7 pl-12">
+          <div className="relative h-full">
+            {ticks.map((tick) => (
+              <div
+                key={tick}
+                aria-hidden="true"
+                className={`absolute inset-x-0 border-t ${
+                  tick === 0 ? "border-gray-300" : "border-gray-100"
+                }`}
+                style={{ bottom: `${(tick / top) * 100}%` }}
+              >
+                <span className="absolute right-full mr-2 -translate-y-1/2 text-xs whitespace-nowrap text-gray-500 tabular-nums">
+                  {view === "revenue" && "₹"}
+                  {formatShort(tick)}
+                </span>
+              </div>
+            ))}
+            <ul className="absolute inset-0 flex">
+              {data.map((item, index) => {
+                // Twelve month names only fit a phone if every other one is left out
+                const skipOnPhone =
+                  data.length > 6 && (data.length - index) % 2 === 0;
+                const height = `${(item[view] / top) * 100}%`;
+                return (
+                  <li
+                    key={item.month}
+                    tabIndex={0}
+                    aria-label={`${item.month}: ${format(item[view])}`}
+                    className="group relative flex flex-1 items-end justify-center rounded outline-none focus-visible:outline-2 focus-visible:outline-rose-600"
+                  >
+                    <div
+                      className="w-3/5 max-w-10 rounded-t bg-rose-600 transition-colors group-hover:bg-rose-700"
+                      style={{ height }}
+                    />
+                    <div
+                      className="pointer-events-none absolute left-1/2 z-10 mb-1.5 hidden -translate-x-1/2 rounded-md bg-gray-900 px-2 py-1 text-xs whitespace-nowrap text-white group-hover:block group-focus-visible:block"
+                      style={{ bottom: height }}
+                    >
+                      <span className="font-semibold">
+                        {format(item[view])}
+                      </span>
+                    </div>
+                    <span
+                      className={`absolute top-full mt-2 text-xs text-gray-600 ${
+                        skipOnPhone ? "max-sm:hidden" : ""
+                      }`}
+                    >
+                      {item.month.slice(0, 3)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => setView("revenue")}
-            className={`px-3 py-1 text-sm rounded-lg transition-colors ${
-              view === "revenue"
-                ? "bg-blue-600 text-white"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-            }`}
-          >
-            Revenue
-          </button>
-          <button
-            onClick={() => setView("orders")}
-            className={`px-3 py-1 text-sm rounded-lg transition-colors ${
-              view === "orders"
-                ? "bg-blue-600 text-white"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-            }`}
-          >
-            Orders
-          </button>
-        </div>
-      </div>
-      <div className="flex items-end justify-between h-64 gap-3">
-        {data.map((item, index) => {
-          const value = view === "revenue" ? item.revenue : item.orders;
-          const height = maxValue > 0 ? (value / maxValue) * 100 : 0;
-          return (
-            <div
-              key={index}
-              className="flex flex-col items-center flex-1 group"
-            >
-              <div
-                className="relative w-full flex items-end justify-center"
-                style={{ height: "100%" }}
-              >
-                <div
-                  className="w-full bg-gradient-to-t from-blue-600 to-blue-400 rounded-t-lg hover:from-blue-700 hover:to-blue-500 transition-all cursor-pointer relative"
-                  style={{
-                    height: `${height}%`,
-                    minHeight: value > 0 ? "8px" : "0",
-                  }}
-                >
-                  <div className="absolute -top-8 left-1/2 transform -translate-x-1/2 bg-gray-900 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
-                    {view === "revenue"
-                      ? `₹${value.toLocaleString("en-IN")}`
-                      : `${value} orders`}
-                  </div>
-                </div>
-              </div>
-              <p className="text-xs text-gray-600 mt-2 font-medium">
-                {item.month.split(" ")[0]}
-              </p>
-              <p className="text-xs text-gray-500">
-                {view === "revenue" ? `₹${(value / 1000).toFixed(1)}k` : value}
-              </p>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+      )}
+    </Card>
   );
 }

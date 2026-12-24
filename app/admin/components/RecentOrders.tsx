@@ -1,129 +1,51 @@
-"use client";
-
-import { useState, useEffect } from "react";
 import Link from "next/link";
+import { formatCurrency } from "@/lib/currency";
+import Card from "./Card";
+import { OrderStatusBadge, formatDate } from "./ui";
 
-interface Order {
+export interface RecentOrder {
   id: string;
   orderNumber: string;
-  customer: {
-    name: string;
-  };
+  customer: { name: string };
+  date: string;
   total: number;
   status: string;
 }
 
-const statusColors: Record<string, string> = {
-  pending: "bg-yellow-100 text-yellow-800",
-  processing: "bg-blue-100 text-blue-800",
-  shipped: "bg-purple-100 text-purple-800",
-  delivered: "bg-green-100 text-green-800",
-  cancelled: "bg-red-100 text-red-800",
-};
-
-export default function RecentOrders() {
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchOrders = async () => {
-      try {
-        const response = await fetch("/api/admin/orders");
-        if (response.ok) {
-          const data = await response.json();
-          // Get only the 5 most recent orders
-          setOrders(data.orders.slice(0, 5));
-        }
-      } catch (error) {
-        console.error("Failed to fetch orders:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchOrders();
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="bg-white rounded-lg shadow p-6">
-        <h2 className="text-xl font-bold text-gray-900 mb-4">Recent Orders</h2>
-        <div className="text-center py-8">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-        </div>
-      </div>
-    );
-  }
-
-  if (orders.length === 0) {
-    return (
-      <div className="bg-white rounded-lg shadow p-6">
-        <h2 className="text-xl font-bold text-gray-900 mb-4">Recent Orders</h2>
-        <div className="text-center py-8 text-gray-500">No orders yet</div>
-      </div>
-    );
-  }
-
+export default function RecentOrders({ orders }: { orders: RecentOrder[] }) {
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-xl font-bold text-gray-900">Recent Orders</h2>
-        <Link
-          href="/admin/orders"
-          className="text-sm text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1"
-        >
-          View All
-          <svg
-            className="w-4 h-4"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M9 5l7 7-7 7"
-            />
-          </svg>
-        </Link>
-      </div>
-      <div className="space-y-3">
-        {orders.map((order) => (
-          <div
-            key={order.id}
-            className="flex items-center justify-between p-4 rounded-lg border border-gray-100 hover:border-blue-200 hover:bg-blue-50/50 transition-all cursor-pointer"
-          >
-            <div className="flex-1">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white font-bold text-sm">
-                  {order.orderNumber.slice(-4)}
-                </div>
-                <div>
-                  <p className="font-semibold text-gray-900 text-sm">
-                    {order.orderNumber}
-                  </p>
-                  <p className="text-xs text-gray-500">{order.customer.name}</p>
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="font-bold text-gray-900">
-                  ₹{order.total.toLocaleString("en-IN")}
-                </p>
-              </div>
-              <span
-                className={`px-3 py-1 rounded-full text-xs font-semibold capitalize ${
-                  statusColors[order.status]
-                }`}
+    <Card
+      title="Recent orders"
+      link={{ href: "/admin/orders", label: "View all" }}
+      className="lg:col-span-2"
+    >
+      {orders.length === 0 ? (
+        <p className="py-10 text-center text-sm text-gray-500">No orders yet</p>
+      ) : (
+        <ul className="-mx-2 divide-y divide-gray-100">
+          {orders.map((order) => (
+            <li key={order.id}>
+              <Link
+                href={`/admin/orders?orderId=${order.id}`}
+                className="flex items-center gap-4 rounded-lg px-2 py-3 transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-rose-600"
               >
-                {order.status}
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-gray-900">
+                    {order.customer.name}
+                  </span>
+                  <span className="block truncate text-xs text-gray-500">
+                    {order.orderNumber} · {formatDate(order.date)}
+                  </span>
+                </span>
+                <OrderStatusBadge status={order.status} />
+                <span className="min-w-16 shrink-0 text-right text-sm font-semibold text-gray-900 tabular-nums">
+                  {formatCurrency(order.total)}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
